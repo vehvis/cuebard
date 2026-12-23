@@ -77,7 +77,11 @@
           <button
             v-if="globalHotkeysEnabled"
             class="btn small global-toggle"
-            :class="{ active: isSlotGlobal(slot - 1), failed: isSlotFailed(slot - 1) }"
+            :class="{
+              active: isSlotGlobal(slot - 1) && isSlotRegistered(slot - 1),
+              pending: isSlotGlobal(slot - 1) && !isSlotRegistered(slot - 1) && !isSlotFailed(slot - 1),
+              failed: isSlotFailed(slot - 1),
+            }"
             :disabled="!slotGlobalSupported(slot - 1)"
             :title="slotGlobalTitle(slot - 1)"
             :aria-label="t('cart.globalHotkeysToggle')"
@@ -109,7 +113,11 @@
             <button
               v-if="globalHotkeysEnabled"
               class="btn small global-toggle"
-              :class="{ active: isActionGlobal(action.id), failed: isActionFailed(action.id) }"
+              :class="{
+                active: isActionGlobal(action.id) && isActionRegistered(action.id),
+                pending: isActionGlobal(action.id) && !isActionRegistered(action.id) && !isActionFailed(action.id),
+                failed: isActionFailed(action.id),
+              }"
               :disabled="!actionGlobalSupported(action.id)"
               :title="actionGlobalTitle(action.id)"
               :aria-label="t('cart.globalHotkeysToggle')"
@@ -212,7 +220,7 @@ const { t } = useLocalization();
 // Keyboard state
 const {
   keyMappings, globalKeyMappings, updateBinding: updateKeyBinding, updateGlobalBinding, resetToDefaults,
-  globalHotkeysEnabled, globalHotkeysAvailable, globalHotkeyFailures,
+  globalHotkeysEnabled, globalHotkeysAvailable, globalHotkeyFailures, registeredGlobalIds,
   setGlobalHotkeysEnabled, isSlotGlobal, isActionGlobal, setSlotGlobal, setActionGlobal,
 } = useCartHotkeys();
 const { currentProject, saveProject } = useProject();
@@ -311,6 +319,11 @@ const failedGlobalIds = computed(() => new Set(globalHotkeyFailures.value.map((f
 const isSlotFailed = (slotIndex: number): boolean => failedGlobalIds.value.has(`slot:${slotIndex}`);
 const isActionFailed = (actionId: GlobalActionId): boolean => failedGlobalIds.value.has(`action:${actionId}`);
 
+// Actual registration state, not just the user's intent flag — the globe only
+// shows active when the main process confirmed the registration.
+const isSlotRegistered = (slotIndex: number): boolean => registeredGlobalIds.value.has(`slot:${slotIndex}`);
+const isActionRegistered = (actionId: GlobalActionId): boolean => registeredGlobalIds.value.has(`action:${actionId}`);
+
 const toggleSlotGlobal = (slotIndex: number) => {
   setSlotGlobal(slotIndex, !isSlotGlobal(slotIndex));
   saveProject();
@@ -321,17 +334,19 @@ const toggleActionGlobal = (actionId: GlobalActionId) => {
   saveProject();
 };
 
-const globalToggleTitle = (supported: boolean, failed: boolean): string => {
+const globalToggleTitle = (supported: boolean, flagged: boolean, registered: boolean, failed: boolean): string => {
   if (!supported) return t('cart.globalHotkeysUnsupported');
   if (failed) return t('cart.globalHotkeysFailed');
+  if (flagged && registered) return t('cart.globalHotkeysRegistered');
+  if (flagged) return t('cart.globalHotkeysPending');
   return t('cart.globalHotkeysToggle');
 };
 
 const slotGlobalTitle = (slotIndex: number): string =>
-  globalToggleTitle(slotGlobalSupported(slotIndex), isSlotFailed(slotIndex));
+  globalToggleTitle(slotGlobalSupported(slotIndex), isSlotGlobal(slotIndex), isSlotRegistered(slotIndex), isSlotFailed(slotIndex));
 
 const actionGlobalTitle = (actionId: GlobalActionId): string =>
-  globalToggleTitle(actionGlobalSupported(actionId), isActionFailed(actionId));
+  globalToggleTitle(actionGlobalSupported(actionId), isActionGlobal(actionId), isActionRegistered(actionId), isActionFailed(actionId));
 
 const handleKeydown = (e: KeyboardEvent) => {
   // Escape handling (works for both tabs)
@@ -738,6 +753,13 @@ onUnmounted(() => {
   &.active {
     color: var(--color-accent);
     border-color: var(--color-accent);
+  }
+
+  &.pending {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+    border-style: dashed;
+    opacity: 0.7;
   }
 
   &.failed {

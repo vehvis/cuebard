@@ -67,7 +67,9 @@
     "globalHotkeysUnavailable": "Le scorciatoie globali non sono disponibili su questo sistema (le sessioni Linux Wayland non sono supportate).",
     "globalHotkeysFailed": "Impossibile registrare questa scorciatoia a livello di sistema: un'altra applicazione potrebbe usarla. Funziona comunque mentre CueBard è in primo piano.",
     "globalHotkeysToggle": "Attiva anche quando CueBard non è in primo piano",
-    "globalHotkeysUnsupported": "Questo tasto non può essere registrato come scorciatoia globale"
+    "globalHotkeysUnsupported": "Questo tasto non può essere registrato come scorciatoia globale",
+    "globalHotkeysRegistered": "Attiva — funziona in qualsiasi applicazione, anche quando CueBard non è in primo piano",
+    "globalHotkeysPending": "Selezionata, ma non attiva — la registrazione di sistema non è andata a buon fine"
   },
   "properties": {
     "volume": "Volume",

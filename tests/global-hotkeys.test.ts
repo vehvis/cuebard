@@ -174,4 +174,9 @@ describe('detectAvailability', () => {
     expect(detectAvailability({}, 'win32')).toEqual({ available: true });
     expect(detectAvailability({}, 'darwin')).toEqual({ available: true });
   });
+
+  it('can be force-enabled via CUEBARD_ALLOW_GLOBAL_HOTKEYS=1 (debug override)', () => {
+    expect(detectAvailability({ CUEBARD_ALLOW_GLOBAL_HOTKEYS: '1', XDG_SESSION_TYPE: 'wayland' }, 'linux'))
+      .toEqual({ available: true });
+  });
 });

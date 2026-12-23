@@ -54,7 +54,10 @@ function createWindow(deps) {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js'),
-      webSecurity: false // Allow loading local files
+      webSecurity: false, // Allow loading local files
+      // The app's job is playing cues and answering global hotkeys while
+      // unfocused; Chromium's default background throttling works against that.
+      backgroundThrottling: false
     },
     show: false
   });

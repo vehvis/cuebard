@@ -98,6 +98,11 @@ const globalHotkeyFailures = ref<{ id: string; accelerator: string }[]>([]);
 const registeredGlobalIds = ref<Set<string>>(new Set());
 let globalHotkeysConfigLoaded = false;
 
+// Serializes syncs across all useCartHotkeys() instances: a stale sync must
+// never clear registrations a newer sync just created (e.g. the project-open
+// watch racing the initial config load).
+let globalHotkeysSyncQueue: Promise<void> = Promise.resolve();
+
 const slotBindingId = (slotIndex: number): string => `slot:${slotIndex}`;
 const actionBindingId = (actionId: GlobalActionId): string => `action:${actionId}`;
 
@@ -341,8 +346,17 @@ export const useCartHotkeys = () => {
   /**
    * Push the current opt-in bindings to the main process for registration.
    * Loads the app-level master switch and platform availability on first run.
+   * Syncs are serialized through a module-level queue so concurrent triggers
+   * (config load, project open, flag toggles) cannot interleave their IPC.
    */
-  const syncGlobalHotkeys = async () => {
+  const syncGlobalHotkeys = (): Promise<void> => {
+    globalHotkeysSyncQueue = globalHotkeysSyncQueue.then(() =>
+      doSyncGlobalHotkeys().catch(() => { /* keep the queue alive */ })
+    );
+    return globalHotkeysSyncQueue;
+  };
+
+  const doSyncGlobalHotkeys = async () => {
     if (!import.meta.client || !window.electronAPI) return;
 
     if (!globalHotkeysConfigLoaded) {
@@ -427,11 +441,31 @@ export const useCartHotkeys = () => {
   };
 
   // Report text-entry focus so the main process can suppress global presses
-  // while the operator types in a CueBard text field.
-  const handleFocusChange = (e: FocusEvent) => {
+  // while the operator types in a CueBard text field. focusout's target is
+  // the element LOSING focus, so re-evaluate after focus settles; when the
+  // whole window loses focus no CueBard field holds the keyboard, so the
+  // flag must go false or it would suppress global presses forever.
+  const reportTextInputFocus = () => {
+    if (!window.electronAPI) return;
+    window.electronAPI.setTextInputFocus(isTextEntryElement(document.activeElement as HTMLElement | null));
+  };
+
+  const handleFocusIn = (e: FocusEvent) => {
     if (!window.electronAPI) return;
     window.electronAPI.setTextInputFocus(isTextEntryElement(e.target as HTMLElement | null));
   };
+
+  const handleFocusOut = () => {
+    // document.activeElement is not yet updated during focusout — defer one tick.
+    setTimeout(reportTextInputFocus, 0);
+  };
+
+  const handleWindowBlur = () => {
+    if (!window.electronAPI) return;
+    window.electronAPI.setTextInputFocus(false);
+  };
+
+  const handleWindowFocus = () => reportTextInputFocus();
 
   // Lifecycle: register/unregister global listener
   let mounted = false;
@@ -463,8 +497,10 @@ export const useCartHotkeys = () => {
       unsubscribeGlobalPress = window.electronAPI.onGlobalHotkeyPressed((_event, data) => {
         dispatchGlobalPress(data.id);
       });
-      document.addEventListener('focusin', handleFocusChange);
-      document.addEventListener('focusout', handleFocusChange);
+      document.addEventListener('focusin', handleFocusIn);
+      document.addEventListener('focusout', handleFocusOut);
+      window.addEventListener('blur', handleWindowBlur);
+      window.addEventListener('focus', handleWindowFocus);
     }
   };
 
@@ -476,8 +512,10 @@ export const useCartHotkeys = () => {
     stopHotkeyWatch = null;
     unsubscribeGlobalPress?.();
     unsubscribeGlobalPress = null;
-    document.removeEventListener('focusin', handleFocusChange);
-    document.removeEventListener('focusout', handleFocusChange);
+    document.removeEventListener('focusin', handleFocusIn);
+    document.removeEventListener('focusout', handleFocusOut);
+    window.removeEventListener('blur', handleWindowBlur);
+    window.removeEventListener('focus', handleWindowFocus);
     if (window.electronAPI) window.electronAPI.setTextInputFocus(false);
   };
 

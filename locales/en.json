@@ -67,7 +67,9 @@
     "globalHotkeysUnavailable": "Global hotkeys are not available on this system (Linux Wayland sessions are not supported).",
     "globalHotkeysFailed": "Could not register this hotkey system-wide — another application may be using it. It still works while CueBard is focused.",
     "globalHotkeysToggle": "Also trigger when CueBard is not focused",
-    "globalHotkeysUnsupported": "This key cannot be registered as a global hotkey"
+    "globalHotkeysUnsupported": "This key cannot be registered as a global hotkey",
+    "globalHotkeysRegistered": "Active — fires in any application, even when CueBard is not focused",
+    "globalHotkeysPending": "Selected, but not active — the system registration did not go through"
   },
   "properties": {
     "volume": "Volume",

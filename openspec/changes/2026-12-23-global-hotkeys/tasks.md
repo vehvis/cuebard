@@ -51,3 +51,17 @@
 - Full app booted under WSLg against the Nuxt dev server; welcome screen rendered with all changes loaded; no main-process errors.
 - IPC round-trip driven over CDP in the running app: config write/read, availability query, and `set-global-hotkeys` all responded correctly. WSLg reports as Wayland, so the availability guard correctly returned `{ available: false, reason: 'wayland' }` and refused registration — the guard is exercised for real, but successful OS-level registration could not be tested in this environment.
 - Not verified here (needs real hardware): actual unfocused key capture on Windows/macOS/Linux-X11, double-trigger behavior with a focused window, text-input suppression end-to-end, and registration-conflict fallback. Items 8.3–8.5 remain open for that reason.
+
+## Bugfix round 2 (2026-12-23, after Windows field test)
+
+Field report: in-app hotkeys worked, unfocused global hotkeys never fired. Fixed three defects, each consistent with the symptom:
+
+1. **Stuck text-input suppression flag** — the focusout handler reported the element *losing* focus, so alt-tabbing away from a CueBard text field left the main process believing a text input was focused forever, suppressing every global press. Now: focusin reports the gaining element, focusout re-evaluates `document.activeElement` one tick later, window blur reports false, window focus re-evaluates.
+2. **Sync race** — the initial config load and the project-open watch could run concurrent syncs; a stale sync could clear fresh registrations. Syncs are now serialized through a module-level queue.
+3. **`backgroundThrottling`** — set to `false` on the main window (Chromium default true can delay IPC to an unfocused renderer; the app's purpose is responding while unfocused).
+
+Also added: a diagnostic log at `userData/global-hotkeys.log` (availability, every set-global-hotkeys call with input/result, presses and suppression reasons, config writes, focus-flag transitions), a `CUEBARD_ALLOW_GLOBAL_HOTKEYS=1` availability override (debug/escape hatch), and UI globes that show *actual* registration state (solid = registered, dashed = selected but not registered, red = failed) instead of just the intent flag.
+
+Verified here: 383 tests + typecheck green; with the override, real `globalShortcut` registration succeeded under WSLg and the log captured the full flow via CDP. Windows retest pending; if it still fails, the log file (`%APPDATA%\cuebard\global-hotkeys.log`) discriminates between "never registered", "registered but suppressed", and "press dropped".
+
+**Field outcome (Windows):** the round-1 build failed unfocused triggering, then worked after an app restart with no code change — confirming the failure was process-lifetime state (the stuck text-input suppression flag), not broken registration. The round-2 focus fix prevents the flag from latching; global hotkeys confirmed working unfocused on Windows.

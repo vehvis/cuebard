@@ -56,7 +56,7 @@ function isValidAccelerator(accelerator) {
  * deps: {
  *   globalShortcut: { register(accelerator, callback): boolean, unregister(accelerator) },
  *   sendPress(id): void          — deliver a press to the renderer
- *   log?: { error(...args) }     — optional logger
+ *   log?(message): void          — optional diagnostic logger
  * }
  */
 function createGlobalHotkeyManager(deps) {
@@ -66,8 +66,14 @@ function createGlobalHotkeyManager(deps) {
   const onPress = (id) => {
     // Suppress while the operator types in a CueBard text field: a global
     // shortcut fires regardless of focus, so the renderer reports focus.
-    if (textInputFocused) return;
-    if (!registered.has(id)) return;
+    if (textInputFocused) {
+      deps.log?.(`press suppressed (text input focused): ${id}`);
+      return;
+    }
+    if (!registered.has(id)) {
+      deps.log?.(`press ignored (not registered): ${id}`);
+      return;
+    }
     deps.sendPress(id);
   };
 
@@ -76,7 +82,7 @@ function createGlobalHotkeyManager(deps) {
       try {
         deps.globalShortcut.unregister(accelerator);
       } catch (error) {
-        deps.log?.error?.('Failed to unregister global shortcut:', error);
+        deps.log?.(`failed to unregister ${accelerator}: ${error}`);
       }
     }
     registered.clear();
@@ -104,7 +110,7 @@ function createGlobalHotkeyManager(deps) {
       try {
         ok = deps.globalShortcut.register(binding.accelerator, () => onPress(binding.id));
       } catch (error) {
-        deps.log?.error?.('Failed to register global shortcut:', error);
+        deps.log?.(`failed to register ${binding.accelerator}: ${error}`);
         ok = false;
       }
       if (ok) {
