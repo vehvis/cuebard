@@ -28,7 +28,7 @@
     </div>
 
     <!-- Compact Cart Grid -->
-    <div class="minimal-cart">
+    <div class="minimal-cart" :style="cartGridStyle">
       <div
         v-for="slot in CART_SLOT_COUNT"
         :key="slot"
@@ -75,6 +75,14 @@ const { activeCues, pauseCue, resumeCue, stopCue, masterGainDb, setMasterGain } 
 const { getCartItem } = useCartItems();
 const { keyMappings, triggerSlot } = useCartHotkeys();
 const { t } = useLocalization();
+
+// 0 = auto (the compact auto-fill grid below), 1-6 = fixed column count
+const { columnSetting } = useCartColumns();
+const cartGridStyle = computed(() =>
+  columnSetting.value >= 1 && columnSetting.value <= 6
+    ? { gridTemplateColumns: `repeat(${columnSetting.value}, minmax(0, 1fr))` }
+    : {},
+);
 
 const getKeyLabel = (slotIndex: number): string => {
   const binding = keyMappings.value[slotIndex];

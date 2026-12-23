@@ -54,8 +54,7 @@ const showControlConfig = ref(false);
 const cartPlayerRef = ref<HTMLElement | null>(null);
 
 // 0 = auto (current responsive behaviour), 1-6 = fixed column count
-const COLUMNS_STORAGE_KEY = 'liveplay-cart-columns';
-const columnSetting = ref(0);
+const { columnSetting } = useCartColumns();
 const autoGridClass = ref('grid-cols-2');
 
 const gridClass = computed(() =>
@@ -89,19 +88,6 @@ const getKeyLabel = (slotIndex: number): string => {
 
 onMounted(() => {
   if (import.meta.client) {
-    // Restore saved column preference
-    const saved = localStorage.getItem(COLUMNS_STORAGE_KEY);
-    if (saved !== null) {
-      const parsed = Number(saved);
-      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 6) {
-        columnSetting.value = parsed;
-      }
-    }
-
-    watch(columnSetting, (value) => {
-      localStorage.setItem(COLUMNS_STORAGE_KEY, String(value));
-    });
-
     // Initial setup
     updateGridColumns();
     
