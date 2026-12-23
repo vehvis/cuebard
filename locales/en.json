@@ -310,7 +310,9 @@
     "title": "Cart",
     "keysAndMidi": "Keys and MIDI",
     "dropCue": "Drop a cue",
-    "slotLabel": "Slot {slot}"
+    "slotLabel": "Slot {slot}",
+    "columns": "Columns",
+    "columnsAuto": "Auto"
   },
   "visuals": {
     "composition": "Composition",

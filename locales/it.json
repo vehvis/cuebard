@@ -310,7 +310,9 @@
     "title": "Cartucce",
     "keysAndMidi": "Tasti e MIDI",
     "dropCue": "Trascina un cue",
-    "slotLabel": "Slot {slot}"
+    "slotLabel": "Slot {slot}",
+    "columns": "Colonne",
+    "columnsAuto": "Auto"
   },
   "visuals": {
     "composition": "Composizione",
