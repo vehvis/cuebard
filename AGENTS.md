@@ -5,7 +5,8 @@
 |                            |                                                                                                                                                    |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Upstream (origin)**      | `git@github.com:tdoukinitsas/liveplay.git` — LivePlay, the project CueBard is based on. Read-only reference for porting, **do not push here**      |
-| **CueBard (fork)**         | `git@github.com:Stevesibilia/cuebard.git` → GitHub: `Stevesibilia/cuebard` (named `enhanced-liveplay` until v2.0.0; GitHub redirects the old name) |
+| **CueBard (fork of liveplay)**         | `git@github.com:Stevesibilia/cuebard.git` → GitHub: `Stevesibilia/cuebard` (named `enhanced-liveplay` until v2.0.0; GitHub redirects the old name) |
+| **This fork (of CueBard)**         | `git@github.com:vehvis/cuebard.git` → GitHub: `vehvis/cuebard`  |
 | **Default working branch** | `dev`                                                                                                                                              |
 
 CueBard is a separate project from upstream LivePlay; `origin` is not kept up to date and is read-only. All pushes and PRs go to the `fork` remote / `Stevesibilia/cuebard`.
