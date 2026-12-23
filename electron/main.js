@@ -13,6 +13,7 @@ const filesIpc = require('./ipc/files');
 const projectIpc = require('./ipc/project');
 const playerIpc = require('./ipc/player');
 const miscIpc = require('./ipc/misc');
+const hotkeysIpc = require('./ipc/hotkeys');
 const ytdlp = require('./media/ytdlp');
 const waveform = require('./media/waveform');
 
@@ -39,6 +40,7 @@ miscIpc.register({
 });
 waveform.register();
 ytdlp.register();
+hotkeysIpc.register();
 
 // One instance only: a second launch focuses the running window
 const gotTheLock = app.requestSingleInstanceLock();

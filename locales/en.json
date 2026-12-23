@@ -60,7 +60,14 @@
     "reserved": "This key combination is reserved",
     "resetDefaults": "Reset to defaults",
     "close": "Close",
-    "conflictAction": "Already assigned to \"{action}\""
+    "conflictAction": "Already assigned to \"{action}\"",
+    "globalHotkeys": "Global hotkeys",
+    "globalHotkeysEnable": "Work when CueBard is not focused",
+    "globalHotkeysHint": "Bindings marked with the globe icon also fire system-wide, in any application. Prefer combinations with Ctrl, Alt or Shift: a plain key fires while you type in other apps. Presses are ignored while you type in a CueBard text field.",
+    "globalHotkeysUnavailable": "Global hotkeys are not available on this system (Linux Wayland sessions are not supported).",
+    "globalHotkeysFailed": "Could not register this hotkey system-wide — another application may be using it. It still works while CueBard is focused.",
+    "globalHotkeysToggle": "Also trigger when CueBard is not focused",
+    "globalHotkeysUnsupported": "This key cannot be registered as a global hotkey"
   },
   "properties": {
     "volume": "Volume",

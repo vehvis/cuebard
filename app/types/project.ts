@@ -165,7 +165,9 @@ export interface Project {
   items: (AudioItem | GroupItem)[];
   cartItems: CartItem[];
   cartSlotKeys?: Record<number, CartSlotKeyBinding>;
+  cartSlotGlobal?: Record<number, boolean>; // per-slot opt-in for OS-level global hotkeys
   globalKeyBindings?: GlobalKeyBindings;
+  globalActionGlobal?: Partial<Record<GlobalActionId, boolean>>; // per-action opt-in for OS-level global hotkeys
   cartOnlyItems: AudioItem[]; // Items that exist only in cart (not in playlist)
   visualMedia: VisualMediaItem[]; // Visual media items (images, PDFs)
   visualFolders: string[]; // User-defined folder tags for visual media organization

@@ -1,4 +1,4 @@
-import type { IpcEvent, TriggerItemPayload, StopItemPayload, UpdateInfo, MidiConfig, RecentProject, DisplayState, PlayerDisplayState } from './ipc';
+import type { IpcEvent, TriggerItemPayload, StopItemPayload, UpdateInfo, MidiConfig, RecentProject, DisplayState, PlayerDisplayState, GlobalHotkeyBinding, GlobalHotkeyRegistration, GlobalHotkeysConfig } from './ipc';
 
 export {};
 
@@ -93,6 +93,13 @@ declare global {
       notifyFlushed: () => void;
       readMidiConfig: () => Promise<MidiConfig>;
       writeMidiConfig: (config: MidiConfig) => Promise<{ success: boolean }>;
+      // Global (OS-level) hotkeys — opt-in, default off
+      setGlobalHotkeys: (bindings: GlobalHotkeyBinding[]) => Promise<GlobalHotkeyRegistration>;
+      setTextInputFocus: (focused: boolean) => void;
+      onGlobalHotkeyPressed: (callback: (event: IpcEvent, data: { id: string }) => void) => Unsubscribe;
+      readGlobalHotkeysConfig: () => Promise<GlobalHotkeysConfig>;
+      writeGlobalHotkeysConfig: (config: GlobalHotkeysConfig) => Promise<{ success: boolean }>;
+      getGlobalHotkeysAvailability: () => Promise<{ available: boolean; reason?: string }>;
       getRecentProjects: () => Promise<RecentProject[]>;
       addRecentProject: (filePath: string, name: string) => Promise<{ success: boolean }>;
       writeClipboardText: (text: string) => Promise<{ success: boolean }>;

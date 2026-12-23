@@ -47,6 +47,25 @@ export interface MidiConfig {
   bindings: Record<string, MidiBinding>; // actionId → binding
 }
 
+// A binding the renderer asks the main process to register as an OS-level
+// global hotkey. Ids are 'slot:<index>' or 'action:<GlobalActionId>'.
+export interface GlobalHotkeyBinding {
+  id: string;
+  accelerator: string; // Electron accelerator string
+}
+
+// Result of a set-global-hotkeys call
+export interface GlobalHotkeyRegistration {
+  registered: string[];
+  failed: { id: string; accelerator: string }[];
+  available: boolean;
+}
+
+// Config stored in global-hotkeys-config.json (app-level master switch)
+export interface GlobalHotkeysConfig {
+  enabled?: boolean;
+}
+
 // Player window display state — legacy single-item shape, retained for the
 // player.html message handler that still understands { type: 'black' } as a
 // black-screen signal. The active multi-layer protocol uses PlayerDisplayState.

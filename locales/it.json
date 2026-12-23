@@ -60,7 +60,14 @@
     "reserved": "Questa combinazione di tasti è riservata",
     "resetDefaults": "Ripristina predefiniti",
     "close": "Chiudi",
-    "conflictAction": "Già assegnato a «{action}»"
+    "conflictAction": "Già assegnato a «{action}»",
+    "globalHotkeys": "Scorciatoie globali",
+    "globalHotkeysEnable": "Funzionano quando CueBard non è in primo piano",
+    "globalHotkeysHint": "Le scorciatoie contrassegnate con l'icona del globo funzionano anche a livello di sistema, in qualsiasi applicazione. Preferisci combinazioni con Ctrl, Alt o Maiusc: un tasto singolo si attiva mentre scrivi in altre app. Le pressioni vengono ignorate mentre scrivi in un campo di testo di CueBard.",
+    "globalHotkeysUnavailable": "Le scorciatoie globali non sono disponibili su questo sistema (le sessioni Linux Wayland non sono supportate).",
+    "globalHotkeysFailed": "Impossibile registrare questa scorciatoia a livello di sistema: un'altra applicazione potrebbe usarla. Funziona comunque mentre CueBard è in primo piano.",
+    "globalHotkeysToggle": "Attiva anche quando CueBard non è in primo piano",
+    "globalHotkeysUnsupported": "Questo tasto non può essere registrato come scorciatoia globale"
   },
   "properties": {
     "volume": "Volume",

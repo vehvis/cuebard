@@ -39,6 +39,22 @@
 
       <!-- Keyboard tab -->
       <div v-if="activeTab === 'keyboard'" class="config-body">
+        <!-- OS-level global hotkeys (opt-in, default off) -->
+        <div class="category-header">{{ t('cart.globalHotkeys') }}</div>
+        <div class="action-row global-master-row">
+          <label class="global-master-label" :class="{ disabled: !globalHotkeysAvailable }">
+            <input
+              type="checkbox"
+              :checked="globalHotkeysEnabled"
+              :disabled="!globalHotkeysAvailable"
+              @change="onToggleMaster(($event.target as HTMLInputElement).checked)"
+            />
+            {{ t('cart.globalHotkeysEnable') }}
+          </label>
+        </div>
+        <p v-if="!globalHotkeysAvailable" class="error-msg global-note">{{ t('cart.globalHotkeysUnavailable') }}</p>
+        <p v-else-if="globalHotkeysEnabled" class="global-note">{{ t('cart.globalHotkeysHint') }}</p>
+
         <div class="category-header">{{ controlCategoryLabel(t, 'Cart Slots') }}</div>
         <!-- Cart slot rows -->
         <div
@@ -58,6 +74,17 @@
             </template>
           </span>
           <span v-if="keyErrorMessage && keyErrorSlot === slot - 1" class="error-msg">{{ keyErrorMessage }}</span>
+          <button
+            v-if="globalHotkeysEnabled"
+            class="btn small global-toggle"
+            :class="{ active: isSlotGlobal(slot - 1), failed: isSlotFailed(slot - 1) }"
+            :disabled="!slotGlobalSupported(slot - 1)"
+            :title="slotGlobalTitle(slot - 1)"
+            :aria-label="t('cart.globalHotkeysToggle')"
+            @click.stop="toggleSlotGlobal(slot - 1)"
+          >
+            <span class="material-symbols-rounded">public</span>
+          </button>
         </div>
         <!-- Global shortcut sections (remappable) -->
         <template v-for="category in globalCategories" :key="category">
@@ -79,6 +106,17 @@
               </template>
             </span>
             <span v-if="globalKeyErrorMessage && globalErrorAction === action.id" class="error-msg">{{ globalKeyErrorMessage }}</span>
+            <button
+              v-if="globalHotkeysEnabled"
+              class="btn small global-toggle"
+              :class="{ active: isActionGlobal(action.id), failed: isActionFailed(action.id) }"
+              :disabled="!actionGlobalSupported(action.id)"
+              :title="actionGlobalTitle(action.id)"
+              :aria-label="t('cart.globalHotkeysToggle')"
+              @click.stop="toggleActionGlobal(action.id)"
+            >
+              <span class="material-symbols-rounded">public</span>
+            </button>
           </div>
         </template>
       </div>
@@ -156,6 +194,7 @@ import {
   GLOBAL_ACTIONS,
 } from '~/composables/useCartHotkeys';
 import { DEFAULT_CART_SLOT_KEYS, type GlobalActionId } from '~/types/project';
+import { bindingToAccelerator } from '~/utils/accelerator';
 import {
   MIDI_ACTIONS,
   formatMidiBinding,
@@ -171,7 +210,11 @@ const emit = defineEmits<{
 const { t } = useLocalization();
 
 // Keyboard state
-const { keyMappings, globalKeyMappings, updateBinding: updateKeyBinding, updateGlobalBinding, resetToDefaults } = useCartHotkeys();
+const {
+  keyMappings, globalKeyMappings, updateBinding: updateKeyBinding, updateGlobalBinding, resetToDefaults,
+  globalHotkeysEnabled, globalHotkeysAvailable, globalHotkeyFailures,
+  setGlobalHotkeysEnabled, isSlotGlobal, isActionGlobal, setSlotGlobal, setActionGlobal,
+} = useCartHotkeys();
 const { currentProject, saveProject } = useProject();
 const capturingSlot = ref<number | null>(null);
 const keyErrorMessage = ref<string | null>(null);
@@ -246,6 +289,49 @@ const startCapture = (slotIndex: number) => {
   conflictSlot.value = null;
   capturingGlobal.value = null;
 };
+
+// --- OS-level global hotkeys (opt-in, default off) ---
+
+const onToggleMaster = (enabled: boolean) => {
+  setGlobalHotkeysEnabled(enabled);
+};
+
+const slotGlobalSupported = (slotIndex: number): boolean => {
+  const binding = keyMappings.value[slotIndex];
+  return !!binding && bindingToAccelerator(binding) !== null;
+};
+
+const actionGlobalSupported = (actionId: GlobalActionId): boolean => {
+  const binding = globalKeyMappings.value[actionId];
+  return !!binding && bindingToAccelerator(binding) !== null;
+};
+
+const failedGlobalIds = computed(() => new Set(globalHotkeyFailures.value.map((f) => f.id)));
+
+const isSlotFailed = (slotIndex: number): boolean => failedGlobalIds.value.has(`slot:${slotIndex}`);
+const isActionFailed = (actionId: GlobalActionId): boolean => failedGlobalIds.value.has(`action:${actionId}`);
+
+const toggleSlotGlobal = (slotIndex: number) => {
+  setSlotGlobal(slotIndex, !isSlotGlobal(slotIndex));
+  saveProject();
+};
+
+const toggleActionGlobal = (actionId: GlobalActionId) => {
+  setActionGlobal(actionId, !isActionGlobal(actionId));
+  saveProject();
+};
+
+const globalToggleTitle = (supported: boolean, failed: boolean): string => {
+  if (!supported) return t('cart.globalHotkeysUnsupported');
+  if (failed) return t('cart.globalHotkeysFailed');
+  return t('cart.globalHotkeysToggle');
+};
+
+const slotGlobalTitle = (slotIndex: number): string =>
+  globalToggleTitle(slotGlobalSupported(slotIndex), isSlotFailed(slotIndex));
+
+const actionGlobalTitle = (actionId: GlobalActionId): string =>
+  globalToggleTitle(actionGlobalSupported(actionId), isActionFailed(actionId));
 
 const handleKeydown = (e: KeyboardEvent) => {
   // Escape handling (works for both tabs)
@@ -611,6 +697,58 @@ onUnmounted(() => {
 
 .config-footer {
   justify-content: space-between;
+}
+
+/* OS-level global hotkeys */
+.global-master-row {
+  cursor: default;
+}
+
+.global-master-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  &.disabled {
+    color: var(--color-text-muted);
+    cursor: default;
+  }
+}
+
+.global-note {
+  margin: 0;
+  padding: 0 8px 6px;
+  font-size: var(--font-size-label);
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.global-toggle {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  color: var(--color-text-muted);
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+
+  &.active {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+
+  &.failed {
+    color: var(--color-danger-text);
+    border-color: var(--color-danger);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 /* MIDI reassign dialog, inside the panel */

@@ -144,6 +144,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readMidiConfig: () => ipcRenderer.invoke('read-midi-config'),
   writeMidiConfig: (config) => ipcRenderer.invoke('write-midi-config', config),
 
+  // Global (OS-level) hotkeys — opt-in, default off
+  setGlobalHotkeys: (bindings) => ipcRenderer.invoke('set-global-hotkeys', bindings),
+  setTextInputFocus: (focused) => ipcRenderer.send('set-text-input-focus', focused),
+  onGlobalHotkeyPressed: (callback) => subscribe('global-hotkey-pressed', callback),
+  readGlobalHotkeysConfig: () => ipcRenderer.invoke('read-global-hotkeys-config'),
+  writeGlobalHotkeysConfig: (config) => ipcRenderer.invoke('write-global-hotkeys-config', config),
+  getGlobalHotkeysAvailability: () => ipcRenderer.invoke('get-global-hotkeys-availability'),
+
   // Recent projects (welcome screen)
   getRecentProjects: () => ipcRenderer.invoke('get-recent-projects'),
   addRecentProject: (filePath, name) => ipcRenderer.invoke('add-recent-project', filePath, name),

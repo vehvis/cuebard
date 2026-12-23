@@ -1,7 +1,9 @@
 import type { CartSlotKeyBinding, GlobalActionId, GlobalKeyBindings } from '~/types/project';
 import type { AudioItem } from '~/types/project';
+import type { GlobalHotkeyBinding } from '~/types/ipc';
 import { DEFAULT_CART_SLOT_KEYS, DEFAULT_GLOBAL_KEY_BINDINGS } from '~/types/project';
 import { isTextEntryElement } from '~/utils/keyboard';
+import { bindingToAccelerator } from '~/utils/accelerator';
 
 // Reserved combos that cannot be assigned to cart slots
 const RESERVED_COMBOS: CartSlotKeyBinding[] = [
@@ -85,6 +87,19 @@ export const GLOBAL_ACTIONS: { id: GlobalActionId; label: string; category: stri
   { id: 'volume-up',    label: 'Volume Up',        category: 'Volume' },
   { id: 'volume-down',  label: 'Volume Down',      category: 'Volume' },
 ];
+
+// --- OS-level global hotkeys (opt-in, default off) ---
+// Module-level so every useCartHotkeys() instance shares them, like the
+// project state itself. The app-level master switch lives in
+// global-hotkeys-config.json; per-binding opt-in flags live in the project.
+const globalHotkeysEnabled = ref(false);
+const globalHotkeysAvailable = ref(true);
+const globalHotkeyFailures = ref<{ id: string; accelerator: string }[]>([]);
+const registeredGlobalIds = ref<Set<string>>(new Set());
+let globalHotkeysConfigLoaded = false;
+
+const slotBindingId = (slotIndex: number): string => `slot:${slotIndex}`;
+const actionBindingId = (actionId: GlobalActionId): string => `action:${actionId}`;
 
 export const useCartHotkeys = () => {
   const { currentProject, selectedItem, selectedItems, saveProject } = useProject();
@@ -227,27 +242,41 @@ export const useCartHotkeys = () => {
       if (repeatable || !e.repeat) action();
     };
 
+    // A binding registered as an OS-level global hotkey is already handled by
+    // the main process for this very key press — consume the DOM event without
+    // running the action again (no double-trigger when the window is focused).
+    const consumeOnly = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
     if (matchesGlobal(e, gm['pause-resume'])) {
+      if (registeredGlobalIds.value.has(actionBindingId('pause-resume'))) { consumeOnly(); return; }
       handle(togglePlayStop); return;
     }
     if (matchesGlobal(e, gm['toggle-loop'])) {
+      if (registeredGlobalIds.value.has(actionBindingId('toggle-loop'))) { consumeOnly(); return; }
       handle(toggleLoop); return;
     }
     if (matchesGlobal(e, gm['stop-all'])) {
+      if (registeredGlobalIds.value.has(actionBindingId('stop-all'))) { consumeOnly(); return; }
       handle(() => stopAllCues()); return;
     }
     // Volume actions: skip if the same key is also assigned to a cart slot.
     // Holding a volume key keeps ramping.
     if (matchesGlobal(e, gm['volume-up']) && findSlotForEvent(e) < 0) {
+      if (registeredGlobalIds.value.has(actionBindingId('volume-up'))) { consumeOnly(); return; }
       handle(() => setMasterGain(masterGainDb.value + 1), true); return;
     }
     if (matchesGlobal(e, gm['volume-down']) && findSlotForEvent(e) < 0) {
+      if (registeredGlobalIds.value.has(actionBindingId('volume-down'))) { consumeOnly(); return; }
       handle(() => setMasterGain(masterGainDb.value - 1), true); return;
     }
 
     // Cart slot hotkeys
     const slotIndex = findSlotForEvent(e);
     if (slotIndex >= 0) {
+      if (registeredGlobalIds.value.has(slotBindingId(slotIndex))) { consumeOnly(); return; }
       handle(() => triggerSlot(slotIndex));
     }
   };
@@ -289,19 +318,167 @@ export const useCartHotkeys = () => {
     currentProject.value.globalKeyBindings[actionId] = binding;
   };
 
+  // --- OS-level global hotkeys (opt-in, default off) ---
+
+  const slotGlobalFlags = computed(() => currentProject.value?.cartSlotGlobal ?? {});
+  const actionGlobalFlags = computed(() => currentProject.value?.globalActionGlobal ?? {});
+
+  const isSlotGlobal = (slotIndex: number): boolean => !!slotGlobalFlags.value[slotIndex];
+  const isActionGlobal = (actionId: GlobalActionId): boolean => !!actionGlobalFlags.value[actionId];
+
+  const setSlotGlobal = (slotIndex: number, global: boolean) => {
+    if (!currentProject.value) return;
+    if (!currentProject.value.cartSlotGlobal) currentProject.value.cartSlotGlobal = {};
+    currentProject.value.cartSlotGlobal[slotIndex] = global;
+  };
+
+  const setActionGlobal = (actionId: GlobalActionId, global: boolean) => {
+    if (!currentProject.value) return;
+    if (!currentProject.value.globalActionGlobal) currentProject.value.globalActionGlobal = {};
+    currentProject.value.globalActionGlobal[actionId] = global;
+  };
+
+  /**
+   * Push the current opt-in bindings to the main process for registration.
+   * Loads the app-level master switch and platform availability on first run.
+   */
+  const syncGlobalHotkeys = async () => {
+    if (!import.meta.client || !window.electronAPI) return;
+
+    if (!globalHotkeysConfigLoaded) {
+      globalHotkeysConfigLoaded = true;
+      try {
+        const config = await window.electronAPI.readGlobalHotkeysConfig();
+        globalHotkeysEnabled.value = !!config.enabled;
+        const availability = await window.electronAPI.getGlobalHotkeysAvailability();
+        globalHotkeysAvailable.value = availability.available;
+      } catch {
+        // Keep defaults (disabled, available) on read failure
+      }
+    }
+
+    if (!globalHotkeysEnabled.value || !currentProject.value) {
+      registeredGlobalIds.value = new Set();
+      globalHotkeyFailures.value = [];
+      try { await window.electronAPI.setGlobalHotkeys([]); } catch { /* ignore */ }
+      return;
+    }
+
+    const bindings: GlobalHotkeyBinding[] = [];
+    for (const [slotStr, binding] of Object.entries(keyMappings.value)) {
+      const slot = parseInt(slotStr, 10);
+      if (!isSlotGlobal(slot)) continue;
+      const accelerator = bindingToAccelerator(binding);
+      if (accelerator) bindings.push({ id: slotBindingId(slot), accelerator });
+    }
+    for (const action of GLOBAL_ACTIONS) {
+      if (!isActionGlobal(action.id)) continue;
+      const binding = globalKeyMappings.value[action.id];
+      if (!binding) continue;
+      const accelerator = bindingToAccelerator(binding);
+      if (accelerator) bindings.push({ id: actionBindingId(action.id), accelerator });
+    }
+
+    try {
+      const result = await window.electronAPI.setGlobalHotkeys(bindings);
+      globalHotkeysAvailable.value = result.available;
+      registeredGlobalIds.value = new Set(result.registered);
+      globalHotkeyFailures.value = result.failed;
+    } catch {
+      registeredGlobalIds.value = new Set();
+      globalHotkeyFailures.value = [];
+    }
+  };
+
+  const setGlobalHotkeysEnabled = async (enabled: boolean) => {
+    globalHotkeysEnabled.value = enabled;
+    globalHotkeysConfigLoaded = true;
+    if (import.meta.client && window.electronAPI) {
+      try {
+        await window.electronAPI.writeGlobalHotkeysConfig({ enabled });
+      } catch {
+        // Persistence failure must not break the toggle itself
+      }
+    }
+    await syncGlobalHotkeys();
+  };
+
+  /**
+   * Dispatch a press forwarded by the main process through the same action
+   * handlers the in-app hotkeys use.
+   */
+  const dispatchGlobalPress = (id: string) => {
+    if (!currentProject.value) return;
+    if (id.startsWith('slot:')) {
+      const slot = parseInt(id.slice('slot:'.length), 10);
+      if (!Number.isNaN(slot)) triggerSlot(slot);
+      return;
+    }
+    if (id.startsWith('action:')) {
+      const actionId = id.slice('action:'.length) as GlobalActionId;
+      switch (actionId) {
+        case 'pause-resume': togglePlayStop(); break;
+        case 'toggle-loop': toggleLoop(); break;
+        case 'stop-all': stopAllCues(); break;
+        case 'volume-up': setMasterGain(masterGainDb.value + 1); break;
+        case 'volume-down': setMasterGain(masterGainDb.value - 1); break;
+      }
+    }
+  };
+
+  // Report text-entry focus so the main process can suppress global presses
+  // while the operator types in a CueBard text field.
+  const handleFocusChange = (e: FocusEvent) => {
+    if (!window.electronAPI) return;
+    window.electronAPI.setTextInputFocus(isTextEntryElement(e.target as HTMLElement | null));
+  };
+
   // Lifecycle: register/unregister global listener
   let mounted = false;
+  let stopHotkeyWatch: (() => void) | null = null;
+  let unsubscribeGlobalPress: (() => void) | null = null;
 
   const mount = () => {
     if (mounted) return;
     window.addEventListener('keydown', handleKeydown);
     mounted = true;
+
+    if (window.electronAPI) {
+      // Load the master switch, then register whatever the project opts in.
+      syncGlobalHotkeys();
+      // Re-register when bindings, opt-in flags, the master switch, or the
+      // open project change. Deep only on the small hotkey objects.
+      stopHotkeyWatch = watch(
+        () => [
+          currentProject.value?.cartSlotKeys,
+          currentProject.value?.globalKeyBindings,
+          currentProject.value?.cartSlotGlobal,
+          currentProject.value?.globalActionGlobal,
+          globalHotkeysEnabled.value,
+          currentProject.value !== null,
+        ],
+        () => { syncGlobalHotkeys(); },
+        { deep: true },
+      );
+      unsubscribeGlobalPress = window.electronAPI.onGlobalHotkeyPressed((_event, data) => {
+        dispatchGlobalPress(data.id);
+      });
+      document.addEventListener('focusin', handleFocusChange);
+      document.addEventListener('focusout', handleFocusChange);
+    }
   };
 
   const unmount = () => {
     if (!mounted) return;
     window.removeEventListener('keydown', handleKeydown);
     mounted = false;
+    stopHotkeyWatch?.();
+    stopHotkeyWatch = null;
+    unsubscribeGlobalPress?.();
+    unsubscribeGlobalPress = null;
+    document.removeEventListener('focusin', handleFocusChange);
+    document.removeEventListener('focusout', handleFocusChange);
+    if (window.electronAPI) window.electronAPI.setTextInputFocus(false);
   };
 
   return {
@@ -314,5 +491,16 @@ export const useCartHotkeys = () => {
     updateGlobalBinding,
     resetToDefaults,
     findSlotForEvent,
+    // OS-level global hotkeys (opt-in)
+    globalHotkeysEnabled,
+    globalHotkeysAvailable,
+    globalHotkeyFailures,
+    registeredGlobalIds,
+    setGlobalHotkeysEnabled,
+    isSlotGlobal,
+    isActionGlobal,
+    setSlotGlobal,
+    setActionGlobal,
+    syncGlobalHotkeys,
   };
 };
