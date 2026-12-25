@@ -1,7 +1,7 @@
 import type { AudioItem, DuckingBehavior, EndBehavior, GroupItem } from '~/types/project';
-import { DEFAULT_DUCK_LEVEL } from '~/types/project';
+import { DEFAULT_DUCK_LEVEL, resolveCrossFade } from '~/types/project';
 import { Howl, Howler } from 'howler';
-import { markRaw, toRaw } from 'vue';
+import { markRaw, toRaw, watch } from 'vue';
 import { linearToDb, dbToLinear, estimateCurrentLevel } from '~/utils/audio';
 
 // Active cue tracking with Howler instances
@@ -36,6 +36,10 @@ interface ActiveCueState {
   // Howler's pause() kills a running fade; these let resume continue it
   fade?: { to: number; endsAt: number };
   pausedFade?: { to: number; remainingMs: number };
+  // Set when a manual crossfade is fading this cue out. The cue stays in
+  // activeCues (visible on the strip) until the fade completes, but ducking
+  // and trigger logic skip it.
+  crossfadingOut?: boolean;
 }
 
 // Active group tracking for progress indicators
@@ -225,10 +229,11 @@ export const useAudioEngine = () => {
     const trimmedDuration = cue.duration;
 
     const isCartItem = item.index && item.index.length > 0 && item.index[0] === -1;
+    const effectiveCrossFade = resolveCrossFade(item, currentProject.value);
 
-    // Crossfade trigger (non-cart, non-looping, crossFade > 0)
-    if (!isCartItem && item.endBehavior.action !== 'loop' && item.crossFade && item.crossFade > 0) {
-      const crossFadeAtMs = (trimmedDuration - item.crossFade) * 1000;
+    // Crossfade trigger (non-cart, non-looping, effective crossfade > 0)
+    if (!isCartItem && item.endBehavior.action !== 'loop' && effectiveCrossFade > 0) {
+      const crossFadeAtMs = (trimmedDuration - effectiveCrossFade) * 1000;
       cue.crossFadeAtMs = crossFadeAtMs;
 
       const delayMs = crossFadeAtMs - currentAudioTime * 1000;
@@ -238,7 +243,7 @@ export const useAudioEngine = () => {
           if (!activeCues.value.has(item.uuid)) return;
           cue.crossFadeTriggered = true;
 
-          fadeCue(cue, howl.volume(), 0, item.crossFade! * 1000);
+          fadeCue(cue, howl.volume(), 0, effectiveCrossFade * 1000);
 
           // Resolve next item
           let nextItem: AudioItem | null = null;
@@ -259,7 +264,7 @@ export const useAudioEngine = () => {
           }
 
           if (nextItem) {
-            startCrossfadeTrack(nextItem, item.crossFade!);
+            startCrossfadeTrack(nextItem, effectiveCrossFade);
           }
         }, delayMs);
       }
@@ -314,6 +319,15 @@ export const useAudioEngine = () => {
     const cue = activeCues.value.get(item.uuid);
     if (!cue) return; // already finalized — idempotent guard
 
+    // A cue being faded out by a manual crossfade has already been replaced.
+    // Don't fire its end behavior — that would spawn an unexpected third cue.
+    if (cue.crossfadingOut) {
+      activeCues.value.delete(item.uuid);
+      cue.howl.stop();
+      cue.howl.unload();
+      return;
+    }
+
     if (cue.progressInterval) clearInterval(cue.progressInterval);
     cancelCueTriggers(cue);
 
@@ -359,7 +373,7 @@ export const useAudioEngine = () => {
     if (behavior.mode === 'stop-all') {
       // Stop all other cues with fade out
       for (const cue of cues) {
-        if (cue.uuid !== newCueUuid) {
+        if (cue.uuid !== newCueUuid && !cue.crossfadingOut) {
           stopCue(cue.uuid);
         }
       }
@@ -369,7 +383,7 @@ export const useAudioEngine = () => {
       const fadeInDuration = (behavior.duckFadeIn ?? 0.25) * 1000; // Convert to ms
       
       for (const cue of cues) {
-        if (cue.uuid !== newCueUuid) {
+        if (cue.uuid !== newCueUuid && !cue.crossfadingOut) {
           if (!cue.isDucked) {
             cue.originalVolume = cue.volume;
             cue.isDucked = true;
@@ -405,6 +419,7 @@ export const useAudioEngine = () => {
       
       // Remove this cue from all duckedBy sets and restore volumes if no other ducking cues remain
       for (const cue of cues) {
+        if (cue.crossfadingOut) continue;
         if (cue.duckedBy.has(endingCueUuid)) {
           cue.duckedBy.delete(endingCueUuid);
           
@@ -571,6 +586,66 @@ export const useAudioEngine = () => {
       }
 
       const isCartItem = item.index && item.index.length > 0 && item.index[0] === -1;
+      const effectiveCrossFade = resolveCrossFade(item, currentProject.value);
+
+      // Manual-switch crossfade: when a default crossfade is set, other cues
+      // are playing, and this is not a cart item, fade out the outgoing cues
+      // and fade in the new one instead of cutting abruptly. Cart items are
+      // exempt — they are one-shot effects that must fire with minimum delay.
+      //
+      // Outgoing cues stay in activeCues (visible on the strip) during the
+      // fade, marked crossfadingOut so ducking and triggers skip them. They
+      // are removed when the fade completes — like cart effects stacking on
+      // the strip, the old cue is replaced only after the crossfade ends.
+      if (effectiveCrossFade > 0 && activeCues.value.size > 0 && !isCartItem) {
+        const fadeMs = effectiveCrossFade * 1000;
+        const outgoing = Array.from(activeCues.value.values());
+
+        for (const cue of outgoing) {
+          cue.crossfadingOut = true;
+          cancelCueTriggers(cue);
+          if (cue.progressInterval) {
+            clearInterval(cue.progressInterval);
+            cue.progressInterval = undefined;
+          }
+          // Fade out without restoring ducked volumes — the outgoing cue's
+          // ducking is suppressed during the crossfade. The incoming cue's
+          // ducking skips crossfadingOut cues via the flag.
+          cue.howl.fade(cue.howl.volume() as number, 0, fadeMs);
+
+          setTimeout(() => {
+            activeCues.value.delete(cue.uuid);
+            cue.howl.stop();
+            cue.howl.unload();
+
+            // Group-end propagation (mirrors stopCue)
+            const parentGroup = findParentGroup(cue.uuid);
+            if (parentGroup && activeGroups.value.has(parentGroup.uuid)) {
+              const groupState = activeGroups.value.get(parentGroup.uuid);
+              if (groupState) {
+                const anyGroupItemPlaying = groupState.playbackChain.some(itemUuid =>
+                  activeCues.value.has(itemUuid)
+                );
+                if (!anyGroupItemPlaying) {
+                  stopGroupTracking(parentGroup.uuid);
+                }
+              }
+            }
+          }, fadeMs);
+        }
+
+        // Start the incoming cue at volume 0 and fade in
+        const howl = setupCueForPlayback(item, 0);
+        playHowl(howl, item);
+        const cue = activeCues.value.get(item.uuid);
+        if (cue) {
+          fadeCue(cue, 0, clampVolume(item.volume), fadeMs);
+        }
+
+        handleStartBehavior(item);
+        return true;
+      }
+
       const useFadeIn = !isCartItem && !!item.playFade && item.playFade > 0;
 
       const howl = setupCueForPlayback(item, useFadeIn ? 0 : clampVolume(item.volume));
@@ -596,6 +671,9 @@ export const useAudioEngine = () => {
 
     const cue = activeCues.value.get(uuid);
     if (cue) {
+      // Already fading out from a manual crossfade — the scheduled removal
+      // will handle cleanup. Don't start a competing fade.
+      if (cue.crossfadingOut) return;
       try {
         // Get the audio item to retrieve fade out duration
         const item = findItemByUuid(uuid);
@@ -1309,6 +1387,23 @@ export const useAudioEngine = () => {
       scheduleCueTriggers(cue, item as AudioItem);
     }, 100));
   };
+
+  // When the project-level defaultCrossFade changes, reschedule all active
+  // cues that inherit it (crossFade === 0) so their triggers pick up the new
+  // value. Cues with an explicit per-track crossFade are unaffected.
+  if (import.meta.client) {
+    watch(
+      () => currentProject.value?.defaultCrossFade,
+      () => {
+        for (const uuid of activeCues.value.keys()) {
+          const item = findItemByUuid(uuid);
+          if (item && item.type === 'audio' && (item as AudioItem).crossFade === 0) {
+            rescheduleCueTriggers(uuid);
+          }
+        }
+      }
+    );
+  }
 
   return {
     activeCues,

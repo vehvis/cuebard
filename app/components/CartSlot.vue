@@ -123,7 +123,7 @@ const chips = computed(() => {
   if (!props.item) return [];
   const resolveName = (uuid: string) =>
     (findItemByUuid(uuid) ?? getCartOnlyItem(uuid))?.displayName ?? null;
-  return behaviourChips(props.item, t, resolveName, currentLocale.value);
+  return behaviourChips(props.item, t, resolveName, currentLocale.value, 0);
 });
 
 // Watch for playback

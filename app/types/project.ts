@@ -172,6 +172,7 @@ export interface Project {
   visualMedia: VisualMediaItem[]; // Visual media items (images, PDFs)
   visualFolders: string[]; // User-defined folder tags for visual media organization
   visualDisplayEnabled?: boolean; // Per-project toggle; absent or true => visual subsystem active
+  defaultCrossFade?: number; // Project-level default crossfade in seconds; absent or 0 => disabled. Used when a cue's own crossFade is 0.
   theme: Theme;
   createdAt: string;
   lastModified: string;
@@ -306,6 +307,16 @@ export function createDefaultCartAudioItem(): Partial<AudioItem> {
 
 export function createDefaultGroupItem(): Partial<GroupItem> {
   return structuredClone(GROUP_ITEM_TEMPLATE);
+}
+
+/**
+ * Resolve the effective crossfade duration for a cue.
+ * A per-track crossFade above zero always wins; zero means "inherit the
+ * project-level defaultCrossFade". Returns 0 when neither is set.
+ */
+export function resolveCrossFade(item: AudioItem, project: Project | null): number {
+  if (item.crossFade > 0) return item.crossFade;
+  return project?.defaultCrossFade ?? 0;
 }
 
 // Default cart slot key mappings: 1-9 → slots 0-8, 0 → slot 9, Ctrl+1-6 → slots 10-15

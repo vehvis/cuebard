@@ -47,12 +47,16 @@ export const groupSummary = (group: GroupItem): { count: number; length: number 
  * Readable chips for a cue's behaviour, in the order the row shows them:
  * what happens at the end, ducking, crossfade, what happens at the start.
  * `resolveName` returns a target cue's name, or null when it was deleted.
+ * `defaultCrossFade` is the project-level default; when the cue's own
+ * crossFade is 0 and the default is above zero, the chip shows the inherited
+ * value with a "(global)" marker.
  */
 export const behaviourChips = (
   item: AudioItem,
   t: Translate,
   resolveName: (uuid: string) => string | null,
   locale = 'en',
+  defaultCrossFade = 0,
 ): BehaviourChip[] => {
   const chips: BehaviourChip[] = [];
   const target = (uuid?: string) => (uuid ? resolveName(uuid) : null);
@@ -80,6 +84,9 @@ export const behaviourChips = (
   if (item.crossFade > 0) {
     const seconds = item.crossFade.toLocaleString(locale, { maximumFractionDigits: 1 });
     chips.push({ id: 'crossfade', label: t('rows.chipCrossfade', { seconds }), title: t('rows.chipCrossfadeTitle', { seconds }) });
+  } else if (defaultCrossFade > 0) {
+    const seconds = defaultCrossFade.toLocaleString(locale, { maximumFractionDigits: 1 });
+    chips.push({ id: 'crossfade', label: t('rows.chipCrossfadeGlobal', { seconds }), title: t('rows.chipCrossfadeGlobalTitle', { seconds }) });
   }
 
   const start = item.startBehavior;

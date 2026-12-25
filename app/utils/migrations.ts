@@ -204,4 +204,7 @@ export function normalizeProject(project: any): void {
   if (project.visualDisplayEnabled === undefined) {
     project.visualDisplayEnabled = true;
   }
+  if (project.defaultCrossFade === undefined) {
+    project.defaultCrossFade = 0;
+  }
 }

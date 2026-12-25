@@ -3,6 +3,7 @@
     class="active-cue-item" 
     :class="{
       'is-paused': cue.isPaused,
+      'is-crossfading-out': cue.crossfadingOut,
       'warning-yellow': warningState === 'yellow',
       'warning-orange': warningState === 'orange',
       'warning-red': warningState === 'red'
@@ -79,6 +80,7 @@ interface ActiveCueState {
   outPoint?: number;
   currentLevel?: number;
   peakLevel?: number;
+  crossfadingOut?: boolean;
 }
 
 const props = defineProps<{
@@ -197,6 +199,11 @@ const formatTime = (seconds: number): string => {
   
   &.warning-red {
     animation: flash-red 0.5s ease-in-out infinite;
+  }
+
+  &.is-crossfading-out {
+    opacity: 0.45;
+    pointer-events: none;
   }
 }
 

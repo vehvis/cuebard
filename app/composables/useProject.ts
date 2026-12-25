@@ -124,6 +124,7 @@ export const useProject = () => {
         visualMedia: [],
         visualFolders: [],
         visualDisplayEnabled: true,
+        defaultCrossFade: 0,
         theme: { ...DEFAULT_THEME },
         createdAt: new Date().toISOString(),
         lastModified: new Date().toISOString()
@@ -558,6 +559,20 @@ export const useProject = () => {
     saveProject();
   };
 
+  // --- Default crossfade per-project setting ---
+  // Defaults to 0 (disabled) when absent so legacy projects keep current behavior.
+  const defaultCrossFade = computed<number>(() => {
+    return currentProject.value?.defaultCrossFade ?? 0;
+  });
+
+  const setDefaultCrossFade = (value: number) => {
+    if (!currentProject.value) return;
+    const clamped = Math.max(0, Math.min(10, value));
+    if (currentProject.value.defaultCrossFade === clamped) return;
+    currentProject.value.defaultCrossFade = clamped;
+    saveProject();
+  };
+
   return {
     currentProject,
     selectedItem,
@@ -580,5 +595,7 @@ export const useProject = () => {
     updateIndices,
     visualDisplayEnabled,
     setVisualDisplayEnabled,
+    defaultCrossFade,
+    setDefaultCrossFade,
   };
 };

@@ -190,7 +190,9 @@
     "stopAllHint": "sfuma in 0,5 s",
     "master": "Master",
     "masterVolume": "Volume master",
-    "mixLevel": "Livello mix"
+    "mixLevel": "Livello mix",
+    "defaultCrossfade": "X-fade",
+    "defaultCrossfadeHint": "Dissolvenza predefinita: usata quando una traccia non ha una dissolvenza propria. Si applica alle transizioni automatiche e al cambio manuale di traccia. Le tracce del cart sono escluse."
   },
   "toolbar": {
     "workspace": "Area di lavoro",
@@ -298,6 +300,8 @@
     "chipDuckTitle": "Altri cue: attenuati mentre questo è in riproduzione",
     "chipCrossfade": "dissolvenza {seconds} s",
     "chipCrossfadeTitle": "Dissolvenza incrociata nel cue successivo: {seconds} s",
+    "chipCrossfadeGlobal": "dissolvenza {seconds} s (globale)",
+    "chipCrossfadeGlobalTitle": "Dissolvenza incrociata nel cue successivo: {seconds} s (predefinita di progetto)",
     "chipPlaysNext": "avvia il successivo",
     "chipPlaysNextTitle": "All'avvio: riproduci anche il cue successivo",
     "chipPlays": "avvia {name}",
