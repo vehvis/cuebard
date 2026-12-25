@@ -1,33 +1,15 @@
 import type { AudioItem } from '~/types/project';
 
-// Store cart-only items separately (not in the playlist)
+// Store cart-only items separately (not in the playlist).
+// The pool is project-level and shared by all carts: a cart-only cue can be
+// referenced by slots in several carts, so removal is reference-aware (see
+// useCarts.clearSlot / deleteCart).
 const cartOnlyItems = ref<Map<string, AudioItem>>(new Map());
 
 export const useCartItems = () => {
-  const { currentProject } = useProject();
-
   // Add an item that exists ONLY in the cart (not in playlist)
   const addCartOnlyItem = (item: AudioItem) => {
     cartOnlyItems.value.set(item.uuid, item);
-  };
-
-  // Get cart item - checks both cart-only items and project items
-  const getCartItem = (slot: number): AudioItem | null => {
-    if (!currentProject.value) return null;
-
-    const cartItem = currentProject.value.cartItems.find(ci => ci.slot === slot);
-    if (!cartItem) return null;
-
-    // First check cart-only items
-    const cartOnlyItem = cartOnlyItems.value.get(cartItem.itemUuid);
-    if (cartOnlyItem) {
-      return cartOnlyItem;
-    }
-
-    // Fallback to project items (for items dragged from playlist)
-    const { findItemByUuid } = useProject();
-    const item = findItemByUuid(cartItem.itemUuid);
-    return item && item.type === 'audio' ? item as AudioItem : null;
   };
 
   // Update a cart-only item
@@ -55,7 +37,6 @@ export const useCartItems = () => {
   return {
     cartOnlyItems,
     addCartOnlyItem,
-    getCartItem,
     updateCartOnlyItem,
     getCartOnlyItem,
     removeCartOnlyItem,

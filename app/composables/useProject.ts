@@ -13,6 +13,7 @@ import { CURRENT_SCHEMA_VERSION, validateProjectStructure, runMigrations, checkS
 import { resolveWaveformPath } from '~/utils/paths';
 import { createDebouncedSaver } from '~/utils/debouncedSaver';
 import { serializeProject } from '~/utils/projectSerialize';
+import { findActiveCart } from '~/utils/cart';
 import { PROJECT_EXTENSION } from '~/utils/fileTypes';
 
 // One save debounce for the whole app. It lives at module scope so every
@@ -112,13 +113,15 @@ export const useProject = () => {
         await window.electronAPI.ensureDirectory(waveformsPath);
       }
 
+      const firstCart = { id: uuidv4(), name: 'Cart 1', items: [] };
       const newProject: Project = {
         name,
         version: '1.0.0',
         schemaVersion: CURRENT_SCHEMA_VERSION,
         folderPath,
         items: [],
-        cartItems: [],
+        carts: [firstCart],
+        activeCartId: firstCart.id,
         cartSlotKeys: { ...DEFAULT_CART_SLOT_KEYS },
         cartOnlyItems: [],
         visualMedia: [],
@@ -507,6 +510,17 @@ export const useProject = () => {
   // Find item by index
   const findItemByIndex = (index: number[]): AudioItem | GroupItem | null => {
     if (!currentProject.value) return null;
+
+    // Cart slot addressing: [-1, slot] resolves against the active cart.
+    // (Previously unsupported — the playlist traversal below cannot handle
+    // a -1 root index — so remote/API cart triggers now work via this branch.)
+    if (index.length >= 2 && index[0] === -1) {
+      const cart = findActiveCart(currentProject.value);
+      const cartItem = cart?.items.find(ci => ci.slot === index[1]);
+      if (!cartItem) return null;
+      const item = findItemByUuid(cartItem.itemUuid);
+      return item && item.type === 'audio' ? item : null;
+    }
 
     let items: (AudioItem | GroupItem)[] = currentProject.value.items;
     let currentItem: AudioItem | GroupItem | null = null;

@@ -5,7 +5,7 @@ const peaks = { length: 3, duration: 12.5, peaks: [0.1, 0.9, 0.4] };
 
 const project = () => ({
   name: 'Show',
-  schemaVersion: 5,
+  schemaVersion: 6,
   items: [
     { type: 'audio', uuid: 'a', waveformPath: 'a.json', waveform: peaks, outPoint: 12.5 },
     {
@@ -14,7 +14,8 @@ const project = () => ({
       ],
     },
   ],
-  cartItems: [{ slot: 0, itemUuid: 'c', index: [-1, 0] }],
+  carts: [{ id: 'cart-1', name: 'Cart 1', items: [{ slot: 0, itemUuid: 'c', index: [-1, 0] }] }],
+  activeCartId: 'cart-1',
   cartOnlyItems: [{ type: 'audio', uuid: 'c', waveformPath: 'c.json', waveform: peaks }],
 });
 
@@ -43,7 +44,8 @@ describe('serializeProject', () => {
     const parsed = JSON.parse(serializeProject(source));
     const { waveform: _a, ...a } = source.items[0] as any;
     expect(parsed.items[0]).toEqual(a);
-    expect(parsed.cartItems).toEqual(source.cartItems);
+    expect(parsed.carts).toEqual(source.carts);
+    expect(parsed.activeCartId).toBe('cart-1');
     expect(parsed.name).toBe('Show');
     expect(source.items[0].waveform).toBe(peaks);
   });

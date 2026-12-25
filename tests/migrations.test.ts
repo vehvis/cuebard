@@ -162,6 +162,67 @@ describe('runMigrations', () => {
     expect(project.visualMedia).toEqual([{ uuid: 'existing' }]);
     expect(project.visualFolders).toEqual(['Maps']);
   });
+
+  it('migrates v5 to v6 by wrapping cartItems into a single cart (v5→v6)', () => {
+    const cartItems = [
+      { slot: 0, itemUuid: 'a', index: [-1, 0] },
+      { slot: 5, itemUuid: 'b', index: [-1, 5] },
+    ];
+    const project: any = {
+      name: 'V5Project',
+      version: '1.0.0',
+      schemaVersion: 5,
+      items: [],
+      cartItems,
+      cartOnlyItems: [],
+    };
+
+    runMigrations(project);
+
+    expect(project.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(project.cartItems).toBeUndefined();
+    expect(project.carts).toHaveLength(1);
+    expect(project.carts[0].name).toBe('Cart 1');
+    expect(project.carts[0].items).toEqual(cartItems);
+    expect(project.activeCartId).toBe(project.carts[0].id);
+  });
+
+  it('migrates a v5 file without cartItems to one empty cart', () => {
+    const project: any = {
+      name: 'V5Bare',
+      version: '1.0.0',
+      schemaVersion: 5,
+      items: [],
+      cartOnlyItems: [],
+    };
+
+    runMigrations(project);
+
+    expect(project.carts).toHaveLength(1);
+    expect(project.carts[0].items).toEqual([]);
+    expect(project.activeCartId).toBe(project.carts[0].id);
+  });
+
+  it('leaves a v6 file with carts untouched (idempotent)', () => {
+    const carts = [
+      { id: 'c1', name: 'One', items: [{ slot: 0, itemUuid: 'a', index: [-1, 0] }] },
+      { id: 'c2', name: 'Two', items: [] },
+    ];
+    const project: any = {
+      name: 'V6Project',
+      version: '1.0.0',
+      schemaVersion: 6,
+      items: [],
+      carts,
+      activeCartId: 'c2',
+      cartOnlyItems: [],
+    };
+
+    runMigrations(project);
+
+    expect(project.carts).toBe(carts);
+    expect(project.activeCartId).toBe('c2');
+  });
 });
 
 describe('runMigrations never lowers the version', () => {
@@ -186,13 +247,15 @@ describe('checkSchemaCompat', () => {
 });
 
 describe('normalizeProject', () => {
-  it('defaults missing theme, cartItems, cartOnlyItems and visualDisplayEnabled', () => {
+  it('defaults missing theme, carts, cartOnlyItems and visualDisplayEnabled', () => {
     // e.g. a file saved by upstream LivePlay 2.5, which drops theme
     const project: any = { name: 'Upstream', items: [], schemaVersion: CURRENT_SCHEMA_VERSION };
     normalizeProject(project);
     expect(project.theme).toEqual(DEFAULT_THEME);
     expect(project.theme).not.toBe(DEFAULT_THEME);
-    expect(project.cartItems).toEqual([]);
+    expect(project.carts).toHaveLength(1);
+    expect(project.carts[0].items).toEqual([]);
+    expect(project.activeCartId).toBe(project.carts[0].id);
     expect(project.cartOnlyItems).toEqual([]);
     expect(project.visualDisplayEnabled).toBe(true);
     expect(project.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
@@ -200,13 +263,30 @@ describe('normalizeProject', () => {
 
   it('leaves present fields untouched', () => {
     const theme = { mode: 'light', accentColor: '#123456' };
-    const cartItems = [{ slot: 0, itemUuid: 'a', index: [-1, 0] }];
+    const carts = [{ id: 'c1', name: 'One', items: [{ slot: 0, itemUuid: 'a', index: [-1, 0] }] }];
     const cartOnlyItems = [{ uuid: 'b' }];
-    const project: any = { name: 'P', items: [], theme, cartItems, cartOnlyItems, visualDisplayEnabled: false };
+    const project: any = { name: 'P', items: [], theme, carts, activeCartId: 'c1', cartOnlyItems, visualDisplayEnabled: false };
     normalizeProject(project);
     expect(project.theme).toBe(theme);
-    expect(project.cartItems).toBe(cartItems);
+    expect(project.carts).toBe(carts);
+    expect(project.activeCartId).toBe('c1');
     expect(project.cartOnlyItems).toBe(cartOnlyItems);
     expect(project.visualDisplayEnabled).toBe(false);
+  });
+
+  it('repairs a dangling activeCartId and empty carts array', () => {
+    const project: any = {
+      name: 'P',
+      items: [],
+      carts: [{ id: 'c1', name: 'One', items: [] }],
+      activeCartId: 'does-not-exist',
+    };
+    normalizeProject(project);
+    expect(project.activeCartId).toBe('c1');
+
+    const empty: any = { name: 'P', items: [], carts: [], activeCartId: 'x' };
+    normalizeProject(empty);
+    expect(empty.carts).toHaveLength(1);
+    expect(empty.activeCartId).toBe(empty.carts[0].id);
   });
 });

@@ -137,7 +137,7 @@ export interface CartSlotKeyBinding {
   altKey: boolean;
 }
 
-export type GlobalActionId = 'pause-resume' | 'toggle-loop' | 'stop-all' | 'volume-up' | 'volume-down';
+export type GlobalActionId = 'pause-resume' | 'toggle-loop' | 'stop-all' | 'volume-up' | 'volume-down' | 'next-cart' | 'prev-cart';
 
 export type GlobalKeyBindings = Record<GlobalActionId, CartSlotKeyBinding>;
 
@@ -147,6 +147,8 @@ export const DEFAULT_GLOBAL_KEY_BINDINGS: GlobalKeyBindings = {
   'stop-all':     { key: 'Escape',     ctrlKey: false, shiftKey: false, altKey: false },
   'volume-up':    { key: 'w',          ctrlKey: false, shiftKey: false, altKey: false },
   'volume-down':  { key: 's',          ctrlKey: false, shiftKey: false, altKey: false },
+  'next-cart':    { key: 'ArrowRight', ctrlKey: true,  shiftKey: false, altKey: false },
+  'prev-cart':    { key: 'ArrowLeft',  ctrlKey: true,  shiftKey: false, altKey: false },
 };
 
 // Cart player item
@@ -156,6 +158,15 @@ export interface CartItem {
   index: number[]; // [-1, slot] for API triggering
 }
 
+// A named cart preset — one of possibly several per project (schema v6).
+// All carts share the project-level key/MIDI configuration; the binding for
+// slot N fires slot N of the active cart.
+export interface Cart {
+  id: string; // uuid, stable across renames/reorders
+  name: string;
+  items: CartItem[]; // slot assignments for this cart
+}
+
 // Project structure
 export interface Project {
   name: string;
@@ -163,7 +174,8 @@ export interface Project {
   schemaVersion: number;
   folderPath: string;
   items: (AudioItem | GroupItem)[];
-  cartItems: CartItem[];
+  carts: Cart[];
+  activeCartId: string;
   cartSlotKeys?: Record<number, CartSlotKeyBinding>;
   cartSlotGlobal?: Record<number, boolean>; // per-slot opt-in for OS-level global hotkeys
   globalKeyBindings?: GlobalKeyBindings;

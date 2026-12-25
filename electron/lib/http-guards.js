@@ -42,7 +42,12 @@ function isAllowedHost(hostHeader, localNames = []) {
 function parseIndexPath(str) {
   if (typeof str !== 'string' || str === '') return null;
   const parts = str.split(',').map((p) => p.trim());
-  if (!parts.every((p) => /^\d+$/.test(p))) return null;
+  // A leading -1 addresses a cart slot ([-1, slot]) instead of the playlist
+  // tree; only the head may be negative and it must be exactly -1, with at
+  // least one slot number after it.
+  const head = parts[0] === '-1' ? parts.slice(1) : parts;
+  if (head.length === 0) return null;
+  if (!head.every((p) => /^\d+$/.test(p))) return null;
   const numbers = parts.map((p) => Number(p));
   return numbers.every(Number.isSafeInteger) ? numbers : null;
 }
