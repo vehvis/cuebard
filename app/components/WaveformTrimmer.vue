@@ -106,10 +106,11 @@
 
           <!-- Cross Fade Handle (crossfade start) -->
           <div
-            v-if="crossFade > 0"
+            v-if="effectiveCrossFade > 0"
             class="fade-handle fade-handle-cross"
+            :class="{ 'fade-handle-ghost': isInheritingCrossFade }"
             :style="{ left: crossFadePosition + 'px' }"
-            :title="t('drawer.crossFadeHandle', { seconds: crossFade.toFixed(1) })"
+            :title="t('drawer.crossFadeHandle', { seconds: effectiveCrossFade.toFixed(1) })"
             @mousedown.prevent="startDragFade('cross', $event)"
           >
             <div class="fade-line fade-line-yellow"></div>
@@ -218,7 +219,9 @@
                 type="text"
                 :aria-label="t('drawer.crossFade')"
                 class="time-input"
-                :value="formatFade(crossFade)"
+                :class="{ 'time-input-ghost': isInheritingCrossFade }"
+                :value="isInheritingCrossFade ? '' : formatFade(crossFade)"
+                :placeholder="isInheritingCrossFade ? formatFade(effectiveCrossFade) : ''"
                 @change="handleCrossFadeTextChange"
                 @focus="($event.target as HTMLInputElement).select()"
               />
@@ -258,6 +261,7 @@
 
 <script setup lang="ts">
 import type { AudioItem } from '~/types/project';
+import { resolveCrossFade } from '~/types/project';
 import { calculatePerceivedLoudness, calculateNormalizationGain, waveformDisplayScale } from '~/utils/audio';
 
 const props = defineProps<{
@@ -281,6 +285,7 @@ const { t } = useLocalization();
 
 // Get audio engine for playback position
 const { activeCues } = useAudioEngine();
+const { currentProject } = useProject();
 
 // Check if this is a cart item
 const isCartItem = computed(() => {
@@ -291,6 +296,18 @@ const isCartItem = computed(() => {
 const playFade = computed(() => props.audioItem.playFade || 0);
 const stopFade = computed(() => props.audioItem.stopFade || 0);
 const crossFade = computed(() => props.audioItem.crossFade || 0);
+
+// Effective crossfade: per-track value wins, zero inherits the project default.
+// Cart items never inherit — they are exempt from crossfade entirely.
+const effectiveCrossFade = computed(() => {
+  if (isCartItem.value) return crossFade.value;
+  return resolveCrossFade(props.audioItem, currentProject.value);
+});
+
+// True when the cue has no per-track crossfade and is inheriting the global default
+const isInheritingCrossFade = computed(() => {
+  return !isCartItem.value && crossFade.value === 0 && effectiveCrossFade.value > 0;
+});
 
 // Refs
 const waveformCanvas = ref<HTMLCanvasElement | null>(null);
@@ -403,7 +420,7 @@ const stopFadePosition = computed(() => {
 });
 
 const crossFadePosition = computed(() => {
-  const crossFadeStartTime = outPoint.value - crossFade.value;
+  const crossFadeStartTime = outPoint.value - effectiveCrossFade.value;
   const relativeTime = crossFadeStartTime - visibleStart.value;
   return (relativeTime / visibleDuration.value) * canvasWidth.value;
 });
@@ -468,7 +485,12 @@ const startDragHandle = (handle: 'in' | 'out', event: MouseEvent) => {
 
 // Handle fade dragging
 const startDragFade = (fadeType: 'play' | 'stop' | 'cross', event: MouseEvent) => {
-  const currentValue = fadeType === 'play' ? playFade.value : fadeType === 'stop' ? stopFade.value : crossFade.value;
+  // For crossfade, start from the effective value (including inherited global
+  // default) so dragging the ghosted handle transitions smoothly to an
+  // explicit per-track value.
+  const currentValue = fadeType === 'play' ? playFade.value
+    : fadeType === 'stop' ? stopFade.value
+    : effectiveCrossFade.value;
   
   dragState.value = {
     handle: fadeType,
@@ -643,7 +665,7 @@ const adjustStopFade = (delta: number) => {
 };
 
 const adjustCrossFade = (delta: number) => {
-  const newValue = Math.max(0, Math.min(crossFade.value + delta, 10));
+  const newValue = Math.max(0, Math.min(effectiveCrossFade.value + delta, 10));
   emit('update:crossFade', newValue);
   emit('change');
 };
@@ -986,10 +1008,12 @@ const drawWaveform = () => {
       }
     }
 
-    // Cross Fade visualization - warning colour X with a tinted rectangle
-    if (props.audioItem.crossFade && props.audioItem.crossFade > 0) {
-      const crossFadeStartTime = outPoint.value - props.audioItem.crossFade;
+    // Cross Fade visualization - warning colour X with a tinted rectangle.
+    // When inheriting the project default, draw ghosted (lower alpha, dashed).
+    if (effectiveCrossFade.value > 0) {
+      const crossFadeStartTime = outPoint.value - effectiveCrossFade.value;
       const crossFadeEndTime = outPoint.value;
+      const ghost = isInheritingCrossFade.value;
 
       // Only draw if visible in current view
       if (crossFadeStartTime <= visibleEnd.value && crossFadeEndTime >= visibleStart.value) {
@@ -998,13 +1022,14 @@ const drawWaveform = () => {
         const crossWidth = crossEndX - crossStartX;
 
         if (crossWidth > 0) {
-          ctx.globalAlpha = 0.2;
+          ctx.globalAlpha = ghost ? 0.08 : 0.2;
           ctx.fillStyle = colours.crossFade;
           ctx.fillRect(crossStartX, 0, crossWidth, canvasHeight);
 
-          ctx.globalAlpha = 0.8;
+          ctx.globalAlpha = ghost ? 0.4 : 0.8;
           ctx.strokeStyle = colours.crossFade;
           ctx.lineWidth = 2;
+          if (ghost) ctx.setLineDash([4, 3]);
 
           // Diagonal line from top-left to bottom-right
           ctx.beginPath();
@@ -1028,6 +1053,8 @@ const drawWaveform = () => {
           ctx.moveTo(crossEndX, 0);
           ctx.lineTo(crossEndX, canvasHeight);
           ctx.stroke();
+
+          if (ghost) ctx.setLineDash([]);
         }
       }
     }
@@ -1085,15 +1112,16 @@ const throttledDraw = () => {
 
 // Watch for changes and redraw
 watch([
-  zoomLevel, 
-  scrollPosition, 
-  () => props.audioItem?.volume, 
-  () => props.audioItem?.inPoint, 
+  zoomLevel,
+  scrollPosition,
+  () => props.audioItem?.volume,
+  () => props.audioItem?.inPoint,
   () => props.audioItem?.outPoint,
   () => props.audioItem?.playFade,
   () => props.audioItem?.stopFade,
   () => props.audioItem?.crossFade,
-  waveformData, 
+  () => currentProject.value?.defaultCrossFade,
+  waveformData,
   playbackPosition
 ], () => {
   throttledDraw();
@@ -1414,6 +1442,21 @@ onUnmounted(() => {
   color: var(--color-warning);
 }
 
+/* Ghosted style for inherited (global default) crossfade */
+.fade-handle-ghost {
+  opacity: 0.45;
+}
+
+.fade-handle-ghost .fade-line-yellow {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--color-warning) 0,
+    var(--color-warning) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
 .fade-grip .material-symbols-rounded {
   font-size: 13px;
 }
@@ -1528,6 +1571,15 @@ onUnmounted(() => {
 
   &[readonly]:focus {
     background: transparent;
+  }
+
+  &.time-input-ghost {
+    color: var(--color-text-muted);
+
+    &::placeholder {
+      color: var(--color-warning);
+      opacity: 0.6;
+    }
   }
 }
 

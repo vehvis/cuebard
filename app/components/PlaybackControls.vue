@@ -19,6 +19,29 @@
       </template>
     </div>
 
+    <!-- Default crossfade: project-level fallback for cues without their own -->
+    <div class="crossfade-section" :title="t('strip.defaultCrossfadeHint')">
+      <div class="master-header">
+        <span class="master-label">{{ t('strip.defaultCrossfade') }}</span>
+        <span class="master-db-value">{{ defaultCrossFade.toFixed(1) }} s</span>
+      </div>
+      <input
+        type="range"
+        class="master-volume-slider crossfade-slider"
+        min="0"
+        max="10"
+        step="0.1"
+        :value="defaultCrossFade"
+        @input="handleDefaultCrossFadeChange"
+        :aria-label="t('strip.defaultCrossfade')"
+        :disabled="!currentProject"
+        :style="crossfadeSliderStyle"
+      />
+
+      <!-- Spacer matching the master meter height so the sliders align -->
+      <div class="master-meter" aria-hidden="true"></div>
+    </div>
+
     <!-- Master: output volume and the MIX meter -->
     <div class="master-section">
       <div class="master-header">
@@ -56,6 +79,7 @@
 
 <script setup lang="ts">
 const { activeCues, panicStop, masterOutputLevel, masterPeakLevel, masterGainDb, setMasterGain } = useAudioEngine();
+const { currentProject, defaultCrossFade, setDefaultCrossFade } = useProject();
 const { t } = useLocalization();
 
 const handlePanic = () => {
@@ -66,6 +90,16 @@ const handleMasterVolumeChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
   setMasterGain(parseFloat(target.value));
 };
+
+const handleDefaultCrossFadeChange = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  setDefaultCrossFade(parseFloat(target.value));
+};
+
+const crossfadeSliderStyle = computed(() => ({
+  '--volume-handle-color': defaultCrossFade.value > 0 ? 'var(--color-warning)' : 'var(--color-text-disabled)',
+  '--volume-fill': `${(defaultCrossFade.value / 10) * 100}%`,
+}));
 
 const masterVolumeHandleColor = computed(() => {
   const db = masterGainDb.value;
@@ -151,6 +185,20 @@ const masterSliderStyle = computed(() => ({
   flex-direction: column;
   justify-content: center;
   gap: 8px;
+}
+
+.crossfade-section {
+  width: 120px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.crossfade-slider:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .master-header {

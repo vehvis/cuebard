@@ -190,7 +190,9 @@
     "stopAllHint": "fades 0.5 s",
     "master": "Master",
     "masterVolume": "Master volume",
-    "mixLevel": "Mix level"
+    "mixLevel": "Mix level",
+    "defaultCrossfade": "X-fade",
+    "defaultCrossfadeHint": "Default crossfade: used when a cue has no crossfade of its own. Applies to automatic transitions and manual cue switching. Cart items are exempt."
   },
   "toolbar": {
     "workspace": "Workspace",
@@ -298,6 +300,8 @@
     "chipDuckTitle": "Other cues: duck them while this one plays",
     "chipCrossfade": "crossfade {seconds} s",
     "chipCrossfadeTitle": "Crossfade into the next cue: {seconds} s",
+    "chipCrossfadeGlobal": "crossfade {seconds} s (global)",
+    "chipCrossfadeGlobalTitle": "Crossfade into the next cue: {seconds} s (project default)",
     "chipPlaysNext": "plays next",
     "chipPlaysNextTitle": "When it starts: also play the next cue",
     "chipPlays": "plays {name}",

@@ -489,7 +489,7 @@ const chips = computed(() => {
   if (props.item.type !== 'audio') return [];
   const resolveName = (uuid: string) =>
     (findItemByUuid(uuid) ?? getCartOnlyItem(uuid))?.displayName ?? null;
-  return behaviourChips(props.item as AudioItem, t, resolveName, currentLocale.value);
+  return behaviourChips(props.item as AudioItem, t, resolveName, currentLocale.value, currentProject.value?.defaultCrossFade ?? 0);
 });
 
 // Space plays the selected audio cue when nothing plays
