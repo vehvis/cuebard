@@ -79,7 +79,6 @@ import { triggerRef } from 'vue';
 import type { AudioItem } from '~/types/project';
 import { resolveWaveformPath } from '~/utils/paths';
 import { outPointAfterDuration } from '~/utils/trim';
-import { planCartPush, CART_SLOT_COUNT } from '~/utils/cart';
 import { waveformDisplayScale } from '~/utils/audio';
 import { behaviourChips } from '~/utils/rowDisplay';
 import { NEUTRAL_CUE_COLOR } from '~/types/project';
@@ -95,7 +94,8 @@ const slotRef = ref<HTMLElement | null>(null);
 const { currentProject, findItemByUuid, triggerWaveformUpdate, selectedItem, selectedItems } = useProject();
 const { playCue, stopCue, activeCues } = useAudioEngine();
 const { t, currentLocale } = useLocalization();
-const { addCartOnlyItem, updateCartOnlyItem, removeCartOnlyItem, getCartOnlyItem } = useCartItems();
+const { addCartOnlyItem, updateCartOnlyItem, getCartOnlyItem } = useCartItems();
+const { assignSlot, clearSlot, moveSlot } = useCarts();
 
 const waveformCanvas = ref<HTMLCanvasElement | null>(null);
 const currentTime = ref(0);
@@ -229,25 +229,10 @@ const importAudioFileToSlot = async (filePath: string) => {
     
     // Store in cart-only items (NOT in project.items)
     addCartOnlyItem(newItem);
-    
-    // Assign to cart slot
-    const existingIndex = currentProject.value.cartItems.findIndex((ci: any) => ci.slot === props.slot);
-    
-    if (existingIndex !== -1) {
-      currentProject.value.cartItems[existingIndex].itemUuid = uuid;
-      currentProject.value.cartItems[existingIndex].index = [-1, props.slot];
-    } else {
-      currentProject.value.cartItems.push({
-        slot: props.slot,
-        itemUuid: uuid,
-        index: [-1, props.slot]
-      });
-    }
-    
-    // Save project
-    const { saveProject } = useProject();
-    await saveProject();
-    
+
+    // Assign to the active cart's slot (single write path via useCarts)
+    assignSlot(props.slot, uuid);
+
     // Generate waveform asynchronously using ffmpeg (non-blocking)
     // This will also get the correct duration
     generateWaveformForItem(newItem);
@@ -338,18 +323,11 @@ const handleStop = () => {
 };
 
 const handleDelete = () => {
-  if (!currentProject.value || !props.item) return;
-  
-  // Remove from cart-only items
-  removeCartOnlyItem(props.item.uuid);
-  
-  // Remove from cart
-  const index = currentProject.value.cartItems.findIndex((ci: any) => ci.slot === props.slot);
-  if (index !== -1) {
-    currentProject.value.cartItems.splice(index, 1);
-    const { saveProject } = useProject();
-    saveProject();
-  }
+  if (!props.item) return;
+
+  // Drop the slot assignment; the cart-only pool item is removed only when
+  // no slot in any cart references it anymore (useCarts.clearSlot).
+  clearSlot(props.slot);
 };
 
 const handleEdit = () => {
@@ -601,53 +579,11 @@ const handleDrop = async (e: DragEvent) => {
   if (sourceSlotStr) {
     const sourceSlot = parseInt(sourceSlotStr);
     const targetSlot = props.slot;
-    
-    if (sourceSlot === targetSlot) return; // Same slot, do nothing
-    
-    // Get the source cart item
-    const sourceIndex = currentProject.value.cartItems.findIndex((ci: any) => ci.slot === sourceSlot);
-    if (sourceIndex === -1) return;
-    
-    const sourceCartItem = currentProject.value.cartItems[sourceIndex];
-    
-    // Check if target slot is occupied
-    const targetIndex = currentProject.value.cartItems.findIndex((ci: any) => ci.slot === targetSlot);
-    
-    if (targetIndex === -1) {
-      // Target slot is empty - simple move
-      currentProject.value.cartItems[sourceIndex].slot = targetSlot;
-    } else {
-      // Target slot is occupied - push/insert behavior: shift only the
-      // contiguous run from the target up to the first gap; refuse the drop
-      // when that run reaches the last slot (nowhere to push to)
-      const occupiedSlots = currentProject.value.cartItems
-        .filter((ci: any) => ci.slot !== sourceSlot)
-        .map((ci: any) => ci.slot as number);
-      const moves = planCartPush(occupiedSlots, targetSlot, CART_SLOT_COUNT);
-      if (!moves) return;
 
-      // Remove source item first
-      currentProject.value.cartItems.splice(sourceIndex, 1);
-      
-      for (const cartItem of currentProject.value.cartItems) {
-        const newSlot = moves.get(cartItem.slot);
-        if (newSlot !== undefined) {
-          cartItem.slot = newSlot;
-          cartItem.index = [-1, newSlot];
-        }
-      }
-      
-      // Insert source item at target slot
-      currentProject.value.cartItems.push({
-        slot: targetSlot,
-        itemUuid: sourceCartItem.itemUuid,
-        index: [-1, targetSlot]
-      });
-    }
-    
-    // Save the project
-    const { saveProject } = useProject();
-    await saveProject();
+    if (sourceSlot === targetSlot) return; // Same slot, do nothing
+
+    // Reorder within the active cart (push semantics via useCarts.moveSlot)
+    moveSlot(sourceSlot, targetSlot);
     return;
   }
   
@@ -670,24 +606,9 @@ const handleDrop = async (e: DragEvent) => {
   // Otherwise, check if it's an item UUID from the playlist
   const itemUuid = e.dataTransfer.getData('item-uuid');
   if (!itemUuid) return;
-  
-  // Add or replace cart item
-  const existingIndex = currentProject.value.cartItems.findIndex((ci: any) => ci.slot === props.slot);
-  
-  if (existingIndex !== -1) {
-    currentProject.value.cartItems[existingIndex].itemUuid = itemUuid;
-    currentProject.value.cartItems[existingIndex].index = [-1, props.slot];
-  } else {
-    currentProject.value.cartItems.push({
-      slot: props.slot,
-      itemUuid,
-      index: [-1, props.slot]
-    });
-  }
-  
-  // Save the project
-  const { saveProject } = useProject();
-  saveProject();
+
+  // Add or replace the active cart's slot assignment (single write path)
+  assignSlot(props.slot, itemUuid);
 };
 </script>
 

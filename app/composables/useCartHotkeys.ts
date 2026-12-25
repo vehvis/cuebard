@@ -51,6 +51,10 @@ export const formatKeyLabel = (binding: CartSlotKeyBinding): string => {
   let keyLabel: string;
   if (binding.key === ' ') keyLabel = 'Space';
   else if (binding.key === 'ShiftRight') keyLabel = 'Right Shift';
+  else if (binding.key === 'ArrowRight') keyLabel = '→';
+  else if (binding.key === 'ArrowLeft') keyLabel = '←';
+  else if (binding.key === 'ArrowUp') keyLabel = '↑';
+  else if (binding.key === 'ArrowDown') keyLabel = '↓';
   else keyLabel = binding.key.length === 1 ? binding.key.toUpperCase() : binding.key;
   parts.push(keyLabel);
   return parts.join('+');
@@ -79,13 +83,17 @@ export const globalEventToBinding = (e: KeyboardEvent): CartSlotKeyBinding => {
   return eventToBinding(e);
 };
 
-/** Global action metadata, ordered for display. */
+/** Global action metadata, ordered for display. Labels must match the
+ *  `controls.actions.*` / `controls.categories.*` locale strings exactly
+ *  (enforced by tests/i18n.test.ts). */
 export const GLOBAL_ACTIONS: { id: GlobalActionId; label: string; category: string }[] = [
   { id: 'pause-resume', label: 'Pause / Resume', category: 'Playback' },
   { id: 'toggle-loop',  label: 'Toggle Loop',    category: 'Playback' },
   { id: 'stop-all',     label: 'Stop All',        category: 'Playback' },
   { id: 'volume-up',    label: 'Volume Up',        category: 'Volume' },
   { id: 'volume-down',  label: 'Volume Down',      category: 'Volume' },
+  { id: 'next-cart',    label: 'Next Cart',      category: 'Carts' },
+  { id: 'prev-cart',    label: 'Previous Cart',  category: 'Carts' },
 ];
 
 // --- OS-level global hotkeys (opt-in, default off) ---
@@ -108,7 +116,7 @@ const actionBindingId = (actionId: GlobalActionId): string => `action:${actionId
 
 export const useCartHotkeys = () => {
   const { currentProject, selectedItem, selectedItems, saveProject } = useProject();
-  const { getCartItem } = useCartItems();
+  const { getCartItem, nextCart, prevCart } = useCarts();
   const { playCue, stopCue, pauseCue, resumeCue, activeCues, stopAllCues, setMasterGain, masterGainDb, toggleLoop: toggleLoopForItem } = useAudioEngine();
 
   const keyMappings = computed(() => {
@@ -266,6 +274,16 @@ export const useCartHotkeys = () => {
     if (matchesGlobal(e, gm['stop-all'])) {
       if (registeredGlobalIds.value.has(actionBindingId('stop-all'))) { consumeOnly(); return; }
       handle(() => stopAllCues()); return;
+    }
+    // Cart switching: like the volume actions, a cart slot binding on the
+    // same combo wins over the global action.
+    if (matchesGlobal(e, gm['next-cart']) && findSlotForEvent(e) < 0) {
+      if (registeredGlobalIds.value.has(actionBindingId('next-cart'))) { consumeOnly(); return; }
+      handle(() => nextCart()); return;
+    }
+    if (matchesGlobal(e, gm['prev-cart']) && findSlotForEvent(e) < 0) {
+      if (registeredGlobalIds.value.has(actionBindingId('prev-cart'))) { consumeOnly(); return; }
+      handle(() => prevCart()); return;
     }
     // Volume actions: skip if the same key is also assigned to a cart slot.
     // Holding a volume key keeps ramping.
@@ -436,6 +454,8 @@ export const useCartHotkeys = () => {
         case 'stop-all': stopAllCues(); break;
         case 'volume-up': setMasterGain(masterGainDb.value + 1); break;
         case 'volume-down': setMasterGain(masterGainDb.value - 1); break;
+        case 'next-cart': nextCart(); break;
+        case 'prev-cart': prevCart(); break;
       }
     }
   };

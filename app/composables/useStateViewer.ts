@@ -44,7 +44,9 @@ export const useStateViewer = () => {
           masterPeakLevel: masterPeakLevel.value
         },
         
-        cartItems: cartOnlyItems.value ? JSON.parse(JSON.stringify(cartOnlyItems.value)) : [],
+        // Cart-only item pool (project serialization above already carries
+        // carts + activeCartId)
+        cartOnlyItems: cartOnlyItems.value ? JSON.parse(JSON.stringify(cartOnlyItems.value)) : [],
         
         locale: {
           currentLocale: currentLocale.value

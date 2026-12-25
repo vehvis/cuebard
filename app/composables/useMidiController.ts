@@ -17,6 +17,9 @@ export const MIDI_ACTIONS: { id: MidiActionId; label: string; category: string; 
   { id: 'stop-all', label: 'Stop All', category: 'Playback', continuous: false },
   // Volume
   { id: 'master-volume', label: 'Master Volume', category: 'Volume', continuous: true },
+  // Cart switching (labels must match controls.actions.* locale strings)
+  { id: 'next-cart', label: 'Next Cart', category: 'Carts', continuous: false },
+  { id: 'prev-cart', label: 'Previous Cart', category: 'Carts', continuous: false },
 ];
 
 /**
@@ -76,7 +79,7 @@ let onLearnCapture: ((binding: MidiBinding) => void) | null = null;
 let mounted = false;
 
 export const useMidiController = () => {
-  const { getCartItem } = useCartItems();
+  const { getCartItem, nextCart, prevCart } = useCarts();
   const { playCue, stopCue, pauseCue, resumeCue, stopAllCues, activeCues, setMasterGain, toggleLoop } = useAudioEngine();
   const { currentProject, selectedItem, selectedItems, saveProject } = useProject();
 
@@ -163,6 +166,16 @@ export const useMidiController = () => {
 
     if (actionId === 'stop-all') {
       stopAllCues();
+      return;
+    }
+
+    if (actionId === 'next-cart') {
+      nextCart();
+      return;
+    }
+
+    if (actionId === 'prev-cart') {
+      prevCart();
       return;
     }
   };

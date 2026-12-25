@@ -28,6 +28,15 @@
     </div>
 
     <!-- Compact Cart Grid -->
+    <div class="minimal-cart-bar">
+      <button class="mini-cart-nav" :title="t('cartUi.previousCart')" :aria-label="t('cartUi.previousCart')" @click="prevCart">
+        <span class="material-symbols-rounded">chevron_left</span>
+      </button>
+      <span class="mini-cart-name">{{ activeCart?.name }}</span>
+      <button class="mini-cart-nav" :title="t('cartUi.nextCart')" :aria-label="t('cartUi.nextCart')" @click="nextCart">
+        <span class="material-symbols-rounded">chevron_right</span>
+      </button>
+    </div>
     <div class="minimal-cart" :style="cartGridStyle">
       <div
         v-for="slot in CART_SLOT_COUNT"
@@ -72,7 +81,7 @@ const emit = defineEmits<{ 'exit-minimal': [] }>();
 
 const { currentProject } = useProject();
 const { activeCues, pauseCue, resumeCue, stopCue, masterGainDb, setMasterGain } = useAudioEngine();
-const { getCartItem } = useCartItems();
+const { getCartItem, activeCart, nextCart, prevCart } = useCarts();
 const { keyMappings, triggerSlot } = useCartHotkeys();
 const { t } = useLocalization();
 
@@ -218,6 +227,51 @@ const formatTime = (seconds: number): string => {
 }
 
 /* Cart Grid */
+.minimal-cart-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 6px 0;
+  background: var(--color-panel);
+}
+
+.mini-cart-nav {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-key);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+
+  &:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+}
+
+.mini-cart-name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
 .minimal-cart {
   flex: 1 1 auto;
   display: grid;

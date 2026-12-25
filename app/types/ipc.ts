@@ -40,7 +40,8 @@ export type MidiActionId =
   | 'trigger-slot-4' | 'trigger-slot-5' | 'trigger-slot-6' | 'trigger-slot-7'
   | 'trigger-slot-8' | 'trigger-slot-9' | 'trigger-slot-10' | 'trigger-slot-11'
   | 'trigger-slot-12' | 'trigger-slot-13' | 'trigger-slot-14' | 'trigger-slot-15'
-  | 'pause-resume' | 'toggle-loop' | 'stop-all' | 'master-volume';
+  | 'pause-resume' | 'toggle-loop' | 'stop-all' | 'master-volume'
+  | 'next-cart' | 'prev-cart';
 
 // Config stored in midi-config.json
 export interface MidiConfig {

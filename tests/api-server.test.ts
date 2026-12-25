@@ -132,6 +132,15 @@ describe('/api routes', () => {
     expect(send).toHaveBeenCalledWith('trigger-item', { type: 'index', value: [1, 0] });
   });
 
+  it('accepts a cart slot index (-1,slot) for the renderer to resolve against the active cart', () => {
+    const send = vi.fn();
+    state.setMainWindow({ webContents: { send } });
+    const res = makeRes();
+    app.gets['/api/trigger/index/:index'](makeReq({ params: { index: '-1,3' } }), res);
+    expect(res.statusCode).toBe(200);
+    expect(send).toHaveBeenCalledWith('trigger-item', { type: 'index', value: [-1, 3] });
+  });
+
   it('returns project name and item count, no paths', async () => {
     state.setCurrentProject(path.join(root, 'show.liveplay'));
     const res = makeRes();

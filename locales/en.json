@@ -173,7 +173,8 @@
     "categories": {
       "cartSlots": "Cart Slots",
       "playback": "Playback",
-      "volume": "Volume"
+      "volume": "Volume",
+      "carts": "Carts"
     },
     "actions": {
       "pauseResume": "Pause / Resume",
@@ -181,7 +182,9 @@
       "stopAll": "Stop All",
       "masterVolume": "Master Volume",
       "volumeUp": "Volume Up",
-      "volumeDown": "Volume Down"
+      "volumeDown": "Volume Down",
+      "nextCart": "Next Cart",
+      "prevCart": "Previous Cart"
     }
   },
   "strip": {
@@ -316,7 +319,14 @@
     "dropCue": "Drop a cue",
     "slotLabel": "Slot {slot}",
     "columns": "Columns",
-    "columnsAuto": "Auto"
+    "columnsAuto": "Auto",
+    "addCart": "Add cart",
+    "deleteCart": "Delete cart",
+    "renameCart": "Rename cart",
+    "confirmDeleteCart": "Delete cart \"{name}\"?",
+    "confirmDeleteCartCues": "Also deleted (used only in this cart): {items}",
+    "nextCart": "Next cart",
+    "previousCart": "Previous cart"
   },
   "visuals": {
     "composition": "Composition",

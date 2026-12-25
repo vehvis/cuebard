@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_CART_SLOT_KEYS, DEFAULT_THEME, NEUTRAL_CUE_COLOR } from '~/types/project';
 import { waveformFileName } from '~/utils/paths';
 
@@ -119,6 +120,26 @@ function migrateV4ToV5(project: any): void {
   if (project.cartOnlyItems) for (const item of project.cartOnlyItems) normalize(item);
 }
 
+function migrateV5ToV6(project: any): void {
+  // Multiple carts: wrap the single top-level cartItems array into one cart
+  // and track the active cart by id. Idempotent: a project that already has
+  // a carts array is left untouched.
+  if (Array.isArray(project.carts)) {
+    return;
+  }
+
+  const cart = {
+    id: uuidv4(),
+    // Literal, not localized: migrations run without locale context and the
+    // name is user-editable data, like a cue name.
+    name: 'Cart 1',
+    items: Array.isArray(project.cartItems) ? project.cartItems : [],
+  };
+  project.carts = [cart];
+  project.activeCartId = cart.id;
+  delete project.cartItems;
+}
+
 // --- Migration registry ---
 // Index N = migration from version N to N+1
 const migrations: Array<(project: any) => void> = [
@@ -127,6 +148,7 @@ const migrations: Array<(project: any) => void> = [
   migrateV2ToV3, // 2 → 3
   migrateV3ToV4, // 3 → 4
   migrateV4ToV5, // 4 → 5
+  migrateV5ToV6, // 5 → 6
 ];
 
 export const CURRENT_SCHEMA_VERSION = migrations.length;
@@ -195,8 +217,20 @@ export function normalizeProject(project: any): void {
   if (!project.theme || typeof project.theme !== 'object') {
     project.theme = { ...DEFAULT_THEME };
   }
-  if (!Array.isArray(project.cartItems)) {
-    project.cartItems = [];
+  // Multiple carts (schema v6): guarantee at least one cart and an
+  // activeCartId that points at an existing cart.
+  if (!Array.isArray(project.carts) || project.carts.length === 0) {
+    const cart = { id: uuidv4(), name: 'Cart 1', items: [] };
+    project.carts = [cart];
+  }
+  for (const cart of project.carts) {
+    if (!Array.isArray(cart.items)) {
+      cart.items = [];
+    }
+  }
+  if (typeof project.activeCartId !== 'string'
+      || !project.carts.some((c: any) => c && c.id === project.activeCartId)) {
+    project.activeCartId = project.carts[0].id;
   }
   if (!Array.isArray(project.cartOnlyItems)) {
     project.cartOnlyItems = [];

@@ -82,8 +82,15 @@ describe('parseIndexPath', () => {
     expect(parseIndexPath('1, 0')).toEqual([1, 0]);
   });
 
+  it('parses a leading -1 cart root with a slot number', () => {
+    expect(parseIndexPath('-1,3')).toEqual([-1, 3]);
+    expect(parseIndexPath('-1, 3')).toEqual([-1, 3]);
+  });
+
   it('refuses anything else', () => {
-    expect(parseIndexPath('-1')).toBeNull();
+    expect(parseIndexPath('-1')).toBeNull(); // cart root without a slot
+    expect(parseIndexPath('-2,3')).toBeNull(); // only -1 may be negative
+    expect(parseIndexPath('1,-1')).toBeNull(); // negative only allowed as head
     expect(parseIndexPath('1,x')).toBeNull();
     expect(parseIndexPath('1.5')).toBeNull();
     expect(parseIndexPath('0x1')).toBeNull();

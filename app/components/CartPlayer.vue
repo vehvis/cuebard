@@ -22,7 +22,9 @@
         </button>
       </div>
     </div>
-    
+
+    <CartTabs />
+
     <div class="cart-grid" :class="gridClass">
       <CartSlot
         v-for="slot in CART_SLOT_COUNT"
@@ -46,7 +48,7 @@ import { formatKeyLabel } from '~/composables/useCartHotkeys';
 import { CART_SLOT_COUNT } from '~/utils/cart';
 
 const { currentProject } = useProject();
-const { getCartItem } = useCartItems();
+const { getCartItem } = useCarts();
 const { keyMappings } = useCartHotkeys();
 const { t } = useLocalization();
 
